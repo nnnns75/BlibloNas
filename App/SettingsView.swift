@@ -81,6 +81,7 @@ struct SourceEditor: View {
     @State private var source = Source(name: "", proto: .smb, host: "", path: "")
     @State private var password = ""
     @State private var port = ""
+    @StateObject private var discovery = Discovery()
     private let existing: Source?
 
     init(source: Source? = nil) {
@@ -97,6 +98,33 @@ struct SourceEditor: View {
 
     var body: some View {
         Form {
+            Section("Détectés sur votre réseau") {
+                ForEach(discovery.servers) { server in
+                    Button {
+                        source.proto = server.proto
+                        source.host = server.host
+                        port = server.port == 0 ? "" : String(server.port)
+                        if source.name.isEmpty { source.name = server.name }
+                    } label: {
+                        HStack {
+                            Image(systemName: "externaldrive.connected.to.line.below")
+                            VStack(alignment: .leading) {
+                                Text(server.name)
+                                Text("\(server.proto.label) · \(server.host)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if source.host == server.host && source.proto == server.proto { Image(systemName: "checkmark") }
+                        }
+                    }
+                }
+                if discovery.servers.isEmpty {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Recherche… (sinon, saisissez l’adresse ci-dessous)").font(.caption)
+                    }
+                }
+                Button("Relancer la recherche") { discovery.start() }
+            }
             Section("Connexion") {
                 Picker("Protocole", selection: $source.proto) {
                     ForEach(Source.Proto.allCases) { Text($0.label).tag($0) }
@@ -133,7 +161,9 @@ struct SourceEditor: View {
         .textInputAutocapitalization(.never)
         .navigationTitle(existing == nil ? "Nouveau dossier" : "Modifier")
         .blackScreen()
+        .onDisappear { discovery.stop() }
         .onAppear {
+            discovery.start()
             if let existing, password.isEmpty {
                 password = model.password(existing)
                 port = existing.port.map(String.init) ?? ""

@@ -35,6 +35,7 @@ targets:
       properties:
         CFBundleDisplayName: BlibloNas
         TMDBKey: ${TMDB_KEY}
+        NSBonjourServices: [_smb._tcp, _ftp._tcp, _sftp-ssh._tcp]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: BlibloNas accède à votre NAS sur le réseau local pour lire vos vidéos.
@@ -54,6 +55,7 @@ targets:
       properties:
         CFBundleDisplayName: BlibloNas
         TMDBKey: ${TMDB_KEY}
+        NSBonjourServices: [_smb._tcp, _ftp._tcp, _sftp-ssh._tcp]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: BlibloNas accède à votre NAS sur le réseau local pour lire vos vidéos.
