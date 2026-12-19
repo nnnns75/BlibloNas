@@ -23,6 +23,12 @@ public struct Entry: Codable, Hashable, Identifiable {
     public var season: Int?
     public var episode: Int?
     public var id: String { file.id }
+
+    public init(file: VideoFile, season: Int?, episode: Int?) {
+        self.file = file
+        self.season = season
+        self.episode = episode
+    }
 }
 
 public struct Metadata: Codable, Hashable {
