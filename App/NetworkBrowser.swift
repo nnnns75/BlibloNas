@@ -55,13 +55,58 @@ enum NetworkBrowser {
         }
     }
 
+    /// Cherche dans BDMV/STREAM le clip le plus long. Le résultat est gardé pour la fois suivante.
+    static func mainClip(_ source: Source, disc: String, password: String,
+                         progress: (String) -> Void) async -> String? {
+        let key = source.id.uuidString + "/" + disc
+        var saved = UserDefaults.standard.dictionary(forKey: "discClips") as? [String: String] ?? [:]
+        if let clip = saved[key] { return clip }
+
+        guard let top = try? await list(source, disc, password: password),
+              let stream = top.first(where: { $0.isDirectory && $0.name.uppercased() == "STREAM" }) else { return nil }
+        let folder = disc + "/" + stream.name
+        guard let entries = try? await list(source, folder, password: password) else { return nil }
+        let names = entries.filter { !$0.isDirectory && $0.name.lowercased().hasSuffix(".m2ts") }.map(\.name)
+        var clips: [(name: String, duration: Double)] = []
+        for (n, name) in names.enumerated() {
+            if Task.isCancelled { return nil }
+            progress("Recherche du film principal : \(n + 1)/\(names.count)")
+            guard names.count > 1 else {
+                clips.append((name, 1))
+                break
+            }
+            clips.append((name, await duration(source, folder + "/" + name, password: password)))
+        }
+        guard let best = Library.mainClip(clips) else { return nil }
+        let path = folder + "/" + best
+        saved[key] = path
+        UserDefaults.standard.set(saved, forKey: "discClips")
+        return path
+    }
+
+    private static func duration(_ source: Source, _ path: String, password: String) async -> Double {
+        guard let url = source.url(for: path) else { return 0 }
+        let made: VLCMedia? = VLCMedia(url: url)
+        guard let media = made else { return 0 }
+        vlcCredentials(user: source.user, password: password).forEach { media.addOption($0) }
+        _ = media.parse(options: VLCMediaParsingOptions(rawValue: 0x01), timeout: 8000)
+        for _ in 0..<90 {
+            let status = media.parsedStatus
+            if status == .done || status == .failed || status == .timeout { break }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let length = Double(media.length.intValue) / 1000
+        media.parseStop()
+        return length
+    }
+
     /// Tous les fichiers vidéo d'une source, sous-dossiers compris.
     static func videos(_ source: Source, password: String, previous: [VideoFile],
                        progress: (Int) -> Void) async throws -> [VideoFile] {
         let known = Dictionary(previous.map { ($0.id, $0.addedAt) }, uniquingKeysWith: { a, _ in a })
-        var queue = [""]
+        var queue = source.scanRoots
         var files: [VideoFile] = []
-        var first = true
+        var listed = false
         var failed: [String] = []
         var failuresInARow = 0
         while !queue.isEmpty {
@@ -71,17 +116,25 @@ enum NetworkBrowser {
                 entries = try await list(source, folder, password: password)
             } catch {
                 // Un sous-dossier illisible ne doit pas annuler toute l'analyse.
-                if first { throw error }
+                if !listed && queue.isEmpty { throw error }
                 failed.append(folder)
                 failuresInARow += 1
                 // Plusieurs échecs de suite : le NAS ne répond plus.
                 if failuresInARow >= 5 { throw error }
                 continue
             }
-            first = false
+            listed = true
             failuresInARow = 0
             let names = entries.filter { !$0.isDirectory }.map(\.name)
-            for entry in entries {
+            // Blu-ray en dossier : un seul film, on ne descend pas dans ses milliers de clips.
+            let disc = entries.first { $0.isDirectory && Library.isDisc($0.name) }
+            if let disc {
+                let path = folder.isEmpty ? disc.name : folder + "/" + disc.name
+                var file = VideoFile(sourceID: source.id, path: path, subtitles: [], addedAt: Date())
+                if let date = known[file.id] { file.addedAt = date }
+                files.append(file)
+            }
+            for entry in entries where disc == nil || !(entry.isDirectory && ["BDMV", "CERTIFICATE"].contains(entry.name.uppercased())) {
                 let path = folder.isEmpty ? entry.name : folder + "/" + entry.name
                 if entry.isDirectory {
                     if path.split(separator: "/").count < 8 { queue.append(path) }

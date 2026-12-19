@@ -77,8 +77,10 @@ public struct MediaItem: Codable, Hashable, Identifiable {
 
     public var displayTitle: String { metadata?.title ?? title }
     public var displayYear: Int? { metadata?.year ?? year }
+    /// Type imposé par le dossier où se trouvent les fichiers.
+    public var fixedKind: Bool?
     public mutating func classify() {
-        if metadata?.japaneseAnimation == true { kind = .anime }
+        if fixedKind != true, metadata?.japaneseAnimation == true { kind = .anime }
     }
 
     public var addedAt: Date { entries.map(\.file.addedAt).max() ?? .distantPast }
@@ -130,6 +132,16 @@ public enum Library {
         return names.filter { $0.hasPrefix(stem) && subtitleExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
     }
 
+    /// Blu-ray en dossier : le « fichier » désigne le dossier BDMV.
+    public static func isDisc(_ path: String) -> Bool {
+        path.split(separator: "/").last?.uppercased() == "BDMV"
+    }
+
+    /// Le film principal d'un disque est le clip le plus long.
+    public static func mainClip(_ clips: [(name: String, duration: Double)]) -> String? {
+        clips.filter { $0.duration > 0 }.max { $0.duration < $1.duration }?.name
+    }
+
     public static func normalize(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
@@ -138,16 +150,24 @@ public enum Library {
 
     public static func build(_ files: [VideoFile], sources: [Source], previous: [MediaItem]) -> [MediaItem] {
         let old = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let anime = Set(sources.filter(\.isAnime).map(\.id))
+        let bySource = Dictionary(sources.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         var items: [String: MediaItem] = [:]
         for file in files {
-            let p = FilenameParser.parse(file.path, animeFolder: anime.contains(file.sourceID))
-            let kind: MediaKind = p.isAnime ? .anime : (p.episode != nil ? .series : .movie)
+            let category = bySource[file.sourceID]?.category(of: file.path) ?? .auto
+            let p = FilenameParser.parse(file.path, category: category)
+            let kind: MediaKind
+            switch category {
+            case .movies: kind = .movie
+            case .series: kind = .series
+            case .anime: kind = .anime
+            case .auto: kind = p.isAnime ? .anime : (p.episode != nil ? .series : .movie)
+            }
             var key = "\(kind.rawValue):\(normalize(p.title))"
             if p.episode == nil { key += ":\(p.year ?? 0)" }
             var item = items[key] ?? MediaItem(id: key, kind: kind, title: p.title, year: p.year, entries: [],
                                                metadata: old[key]?.metadata,
                                                episodeTitles: old[key]?.episodeTitles ?? [:], seasons: old[key]?.seasons)
+            if category != .auto { item.fixedKind = true }
             item.entries.append(Entry(file: file, season: p.season, episode: p.episode))
             items[key] = item
         }

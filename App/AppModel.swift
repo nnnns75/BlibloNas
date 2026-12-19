@@ -195,6 +195,14 @@ final class AppModel: ObservableObject {
     func addOrUpdate(_ source: Source, password: String) {
         Keychain.set(source.id.uuidString, password)
         if let i = sources.firstIndex(where: { $0.id == source.id }) {
+            let base = sources[i].path.split(separator: "/").joined(separator: "/")
+            if !base.isEmpty, source.path.isEmpty {
+                watch.move(from: source.id.uuidString + "/", to: source.id.uuidString + "/" + base + "/")
+                for j in files.indices where files[j].sourceID == source.id {
+                    files[j].path = base + "/" + files[j].path
+                }
+                rebuild()
+            }
             sources[i] = source
         } else {
             sources.append(source)

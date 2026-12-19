@@ -4,7 +4,7 @@ import XCTest
 final class FilenameParserTests: XCTestCase {
     private func check(_ path: String, _ title: String, year: Int? = nil, s: Int? = nil, e: Int? = nil,
                        anime: Bool = false, inAnime: Bool = false, line: UInt = #line) {
-        let p = FilenameParser.parse(path, animeFolder: inAnime)
+        let p = FilenameParser.parse(path, category: inAnime ? .anime : .auto)
         XCTAssertEqual(p.title, title, line: line)
         XCTAssertEqual(p.year, year, line: line)
         XCTAssertEqual(p.season, s, line: line)

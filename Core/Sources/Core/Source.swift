@@ -8,8 +8,35 @@ public struct Source: Codable, Identifiable, Hashable {
         public var label: String { self == .smb ? "SMB (Samba)" : rawValue.uppercased() }
     }
 
+    /// Ce qu'un dossier contient. « auto » devine d'après les noms de fichiers.
+    public enum Category: String, Codable, CaseIterable, Identifiable {
+        case movies, series, anime, auto
+        public var id: String { rawValue }
+        public var label: String {
+            switch self {
+            case .movies: return "Films"
+            case .series: return "Séries TV"
+            case .anime: return "Mangas"
+            case .auto: return "Automatique"
+            }
+        }
+    }
+
+    /// Dossier à analyser, relatif à `path`.
+    public struct Folder: Codable, Hashable, Identifiable {
+        public var path: String
+        public var category: Category
+        public var id: String { path }
+        public init(path: String, category: Category) {
+            self.path = path
+            self.category = category
+        }
+    }
+
     public var id: UUID
     public var name: String
+    /// Vide ou absent : tout `path` est analysé.
+    public var folders: [Folder]?
     public var proto: Proto
     public var host: String
     public var port: Int?
@@ -27,6 +54,34 @@ public struct Source: Codable, Identifiable, Hashable {
         self.port = port
         self.user = user
         self.isAnime = isAnime
+    }
+
+    private static func trimmed(_ path: String) -> String {
+        path.split(separator: "/").joined(separator: "/")
+    }
+
+    /// Dossiers d'où part l'analyse, sans ceux déjà contenus dans un autre.
+    public var scanRoots: [String] {
+        let paths = (folders ?? []).map { Self.trimmed($0.path) }
+        if paths.isEmpty { return [""] }
+        var roots: [String] = []
+        for path in paths.sorted(by: { $0.count < $1.count })
+        where !roots.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+            roots.append(path)
+        }
+        return roots.sorted()
+    }
+
+    /// Le dossier le plus précis l'emporte.
+    public func category(of file: String) -> Category {
+        let matches = (folders ?? []).filter {
+            let folder = Self.trimmed($0.path)
+            return folder.isEmpty || file.hasPrefix(folder + "/")
+        }
+        if let best = matches.max(by: { Self.trimmed($0.path).count < Self.trimmed($1.path).count }) {
+            return best.category
+        }
+        return isAnime ? .anime : .auto
     }
 
     /// Adresse d'un élément, relatif au dossier de la source.

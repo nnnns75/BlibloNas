@@ -8,11 +8,13 @@ enum Theme {
     static let spacing: CGFloat = 44
     static let margin: CGFloat = 20
     static let heroHeight: CGFloat = 640
+    static let labelInset: CGFloat = 18
     #else
     static let posterWidth: CGFloat = 130
     static let spacing: CGFloat = 16
     static let margin: CGFloat = 16
     static let heroHeight: CGFloat = 420
+    static let labelInset: CGFloat = 7
     #endif
     static var posterColumns: [GridItem] {
         [GridItem(.adaptive(minimum: posterWidth), spacing: spacing, alignment: .top)]
@@ -91,6 +93,8 @@ struct PosterLabel: View {
             if !subtitle.isEmpty { Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Theme.labelInset)
+        .padding(.bottom, Theme.labelInset / 2)
     }
 }
 

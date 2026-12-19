@@ -47,7 +47,10 @@ struct TrackSheet: View {
             .toolbar {
                 Button("Fermer") { dismiss() }
             }
+            .blackScreen()
         }
+        .background(Color.black.ignoresSafeArea())
+        .preferredColorScheme(.dark)
     }
 
     private func row(_ label: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
@@ -83,6 +86,7 @@ struct SubtitleSearch: View {
             }
         }
         .navigationTitle("OpenSubtitles")
+        .blackScreen()
         .task { await search() }
     }
 

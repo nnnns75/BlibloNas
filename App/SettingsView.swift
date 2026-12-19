@@ -82,17 +82,28 @@ struct SourceEditor: View {
     @State private var password = ""
     @State private var port = ""
     @StateObject private var discovery = Discovery()
+    @State private var picking: Source.Category?
     private let existing: Source?
 
     init(source: Source? = nil) {
         existing = source
-        if let source { _source = State(initialValue: source) }
+        guard var source else { return }
+        // Ancien réglage à un seul dossier : il devient le premier de la liste.
+        if (source.folders ?? []).isEmpty {
+            let path = source.path.split(separator: "/").joined(separator: "/")
+            if !path.isEmpty {
+                source.folders = [.init(path: path, category: source.isAnime ? .anime : .auto)]
+                source.path = ""
+                source.isAnime = false
+            }
+        }
+        _source = State(initialValue: source)
     }
 
     private var draft: Source {
         var s = source
         s.port = Int(port)
-        if s.name.isEmpty { s.name = s.path.split(separator: "/").last.map(String.init) ?? "NAS" }
+        if s.name.isEmpty { s.name = "NAS" }
         return s
     }
 
@@ -134,21 +145,40 @@ struct SourceEditor: View {
                 TextField("Utilisateur (vide = invité)", text: $source.user)
                 SecureField("Mot de passe", text: $password)
             }
-            Section("Dossier") {
-                TextField("Partage/dossier", text: $source.path)
-                NavigationLink("Parcourir le NAS…") {
-                    FolderPicker(source: draft, password: password, folder: "") { source.path = $0 }
+            Section("Dossiers à analyser") {
+                ForEach(source.folders ?? []) { folder in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(folder.path)
+                            Text(folder.category.label).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button(role: .destructive) {
+                            source.folders?.removeAll { $0.id == folder.id }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                    }
                 }
-                .disabled(draft.url() == nil)
+                ForEach(Source.Category.allCases) { category in
+                    Button {
+                        picking = category
+                    } label: {
+                        Label("Ajouter un dossier : \(category.label)", systemImage: "folder.badge.plus")
+                    }
+                    .disabled(draft.url() == nil)
+                }
+                Text("Seuls ces dossiers sont analysés. « Automatique » range chaque fichier d’après son nom.")
+                    .font(.caption).foregroundStyle(.secondary)
                 TextField("Nom affiché", text: $source.name)
-                Toggle("Dossier d’animés", isOn: $source.isAnime)
             }
             Section {
                 Button("Enregistrer et analyser") {
                     model.addOrUpdate(draft, password: password)
                     dismiss()
                 }
-                .disabled(draft.url() == nil)
+                .disabled(draft.url() == nil || (source.folders ?? []).isEmpty)
                 if let existing {
                     Button("Supprimer ce dossier", role: .destructive) {
                         model.remove(existing)
@@ -156,6 +186,19 @@ struct SourceEditor: View {
                     }
                 }
             }
+        }
+        .sheet(item: $picking) { category in
+            NavigationStack {
+                FolderPicker(source: draft, password: password, folder: "") { path in
+                    var folders = source.folders ?? []
+                    folders.removeAll { $0.path == path }
+                    folders.append(.init(path: path, category: category))
+                    source.folders = folders
+                    picking = nil
+                }
+                .toolbar { Button("Annuler") { picking = nil } }
+            }
+            .preferredColorScheme(.dark)
         }
         .autocorrectionDisabled()
         .textInputAutocapitalization(.never)
@@ -207,6 +250,7 @@ struct FolderPicker: View {
         .task {
             var root = source
             root.path = ""
+            root.folders = nil
             do {
                 entries = try await NetworkBrowser.list(root, folder, password: password)
                 message = ""

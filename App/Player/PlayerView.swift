@@ -43,7 +43,7 @@ struct PlayerView: View {
             VideoSurface(player: playback.player).ignoresSafeArea()
             if let message = playback.status.message {
                 VStack(spacing: 20) {
-                    Text(message).multilineTextAlignment(.center)
+                    Text(playback.discProgress.isEmpty ? message : playback.discProgress).multilineTextAlignment(.center)
                     if playback.status == .failed || playback.status == .interrupted { Button("Fermer") { dismiss() } }
                 }
                 .padding()
@@ -60,14 +60,16 @@ struct PlayerView: View {
         }
         .onPlayPauseCommand { playback.togglePause(); show() }
         #endif
-        .sheet(isPresented: $options) {
+        .fullScreenCover(isPresented: $options) {
             TrackSheet(playback: playback).environmentObject(model)
         }
-        .sheet(isPresented: $searching) {
+        .fullScreenCover(isPresented: $searching) {
             NavigationStack {
                 SubtitleSearch(playback: playback)
                     .toolbar { Button("Fermer") { searching = false } }
             }
+            .background(Color.black.ignoresSafeArea())
+            .preferredColorScheme(.dark)
             .environmentObject(model)
         }
         .onAppear {

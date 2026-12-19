@@ -7,10 +7,23 @@ struct SourcesView: View {
     var body: some View {
         List {
             ForEach(model.sources) { source in
-                NavigationLink {
-                    BrowseView(source: source, folder: "")
-                } label: {
-                    Label("\(source.name) — \(source.proto.label)", systemImage: "externaldrive.connected.to.line.below")
+                let folders = source.folders ?? []
+                if folders.isEmpty {
+                    NavigationLink {
+                        BrowseView(source: source, folder: "")
+                    } label: {
+                        Label("\(source.name) — \(source.proto.label)", systemImage: "externaldrive.connected.to.line.below")
+                    }
+                } else {
+                    Section("\(source.name) — \(source.proto.label)") {
+                        ForEach(folders) { folder in
+                            NavigationLink {
+                                BrowseView(source: source, folder: folder.path)
+                            } label: {
+                                Label("\(folder.path) · \(folder.category.label)", systemImage: "folder")
+                            }
+                        }
+                    }
                 }
             }
             NavigationLink {
@@ -91,7 +104,7 @@ struct BrowseView: View {
 
     @ViewBuilder private func cell(_ entry: RemoteEntry, _ index: [String: (MediaItem, Entry)]) -> some View {
         let match = index[entry.name]
-        if entry.isDirectory {
+        if entry.isDirectory && !Library.isDisc(entry.name) {
             NavigationLink {
                 BrowseView(source: source, folder: path(entry))
             } label: {
@@ -121,26 +134,28 @@ struct BrowseView: View {
 
     @ViewBuilder private func label(_ entry: RemoteEntry, _ match: (MediaItem, Entry)?) -> some View {
         let item = match?.0
-        let title = entry.isDirectory ? entry.name : item.map { episodeLabel($0, match!.1) } ?? entry.name
+        let isDisc = Library.isDisc(entry.name)
+        let isFolder = entry.isDirectory && !isDisc
+        let title = isFolder ? entry.name : item.map { episodeLabel($0, match!.1) } ?? (isDisc ? "Blu-ray" : entry.name)
         let fileID = match?.1.id ?? VideoFile(sourceID: source.id, path: path(entry), subtitles: [], addedAt: Date()).id
         if grid {
             VStack(spacing: 6) {
-                Poster(url: item?.metadata?.poster, symbol: entry.isDirectory ? "folder.fill" : "film",
-                       progress: entry.isDirectory ? 0 : model.watch.progress(fileID),
-                       watched: !entry.isDirectory && model.watch.isWatched(fileID))
-                PosterLabel(title: title, subtitle: entry.isDirectory ? "" : entry.name)
+                Poster(url: item?.metadata?.poster, symbol: isFolder ? "folder.fill" : isDisc ? "opticaldisc" : "film",
+                       progress: isFolder ? 0 : model.watch.progress(fileID),
+                       watched: !isFolder && model.watch.isWatched(fileID))
+                PosterLabel(title: title, subtitle: isFolder ? "" : isDisc ? "Lire le Blu-ray" : entry.name)
             }
         } else {
             HStack(spacing: 14) {
-                Image(systemName: entry.isDirectory ? "folder.fill" : "play.circle").foregroundStyle(Theme.accent)
+                Image(systemName: isFolder ? "folder.fill" : isDisc ? "opticaldisc" : "play.circle").foregroundStyle(Theme.accent)
                 VStack(alignment: .leading) {
-                    Text(entry.name).lineLimit(2)
-                    if !entry.isDirectory, let item {
+                    Text(isDisc ? "Lire le Blu-ray" : entry.name).lineLimit(2)
+                    if !isFolder, let item {
                         Text(item.displayTitle).font(.caption).foregroundStyle(.secondary)
                     }
                 }
                 Spacer()
-                if !entry.isDirectory && model.watch.isWatched(fileID) { Image(systemName: "checkmark") }
+                if !isFolder && model.watch.isWatched(fileID) { Image(systemName: "checkmark") }
             }
         }
     }

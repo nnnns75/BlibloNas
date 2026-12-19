@@ -17,6 +17,9 @@ final class PlayerModel: ObservableObject {
     @Published private(set) var subtitleDelay = 0
     @Published private(set) var rate: Float = 1
     @Published private(set) var ratio = ""
+    /// Message affiché pendant la recherche du film principal d'un Blu-ray.
+    @Published private(set) var discProgress = ""
+    private var discTask: Task<Void, Never>?
 
     let player: VLCMediaPlayer
     private(set) var item: MediaItem?
@@ -59,7 +62,7 @@ final class PlayerModel: ObservableObject {
     }
 
     private func load(_ entry: Entry, fromStart: Bool = false) {
-        guard let model, let source = model.source(entry.file.sourceID), let url = source.url(for: entry.file.path) else {
+        guard let model, let source = model.source(entry.file.sourceID) else {
             status = .failed
             return
         }
@@ -75,12 +78,39 @@ final class PlayerModel: ObservableObject {
         rate = 1
         player.rate = 1
         startedAt = Date()
+        discTask?.cancel()
+        discProgress = ""
+        if fromStart { model.watch.restart(entry.id) }
 
+        guard Library.isDisc(entry.file.path) else {
+            open(entry.file.path, of: source, entry: entry)
+            return
+        }
+        discProgress = "Lecture du Blu-ray…"
+        discTask = Task { [weak self] in
+            let clip = await NetworkBrowser.mainClip(source, disc: entry.file.path, password: model.password(source)) {
+                self?.discProgress = $0
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.discProgress = ""
+            self.startedAt = Date()
+            if let clip {
+                self.open(clip, of: source, entry: entry)
+            } else {
+                self.status = .failed
+            }
+        }
+    }
+
+    private func open(_ path: String, of source: Source, entry: Entry) {
+        guard let model, let url = source.url(for: path) else {
+            status = .failed
+            return
+        }
         let made: VLCMedia? = VLCMedia(url: url)
         guard let media = made else { status = .failed; return }
         var options = vlcCredentials(user: source.user, password: model.password(source))
         options.append(":network-caching=1500")
-        if fromStart { model.watch.restart(entry.id) }
         let resume = model.watch.resumePosition(entry.id)
         if resume > 0 { options.append(":start-time=\(Int(resume))") }
         options.forEach { media.addOption($0) }
@@ -90,7 +120,7 @@ final class PlayerModel: ObservableObject {
     }
 
     private func tick() {
-        guard let entry else { return }
+        guard let entry, discProgress.isEmpty else { return }
         let now = Double(player.time.intValue) / 1000
         if now > 0 { time = now }
         let length = Double(player.media?.length.intValue ?? 0) / 1000
@@ -292,6 +322,7 @@ final class PlayerModel: ObservableObject {
 
     func stop() {
         remember()
+        discTask?.cancel()
         timer?.invalidate()
         player.stop()
     }

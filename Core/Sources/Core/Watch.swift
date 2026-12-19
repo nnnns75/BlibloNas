@@ -37,6 +37,14 @@ public struct WatchStore: Codable {
         entries[id]?.position = 0
     }
 
+    /// Les chemins ont changé de base : la progression suit les fichiers.
+    public mutating func move(from old: String, to new: String) {
+        for (id, entry) in entries where id.hasPrefix(old) && !id.hasPrefix(new) {
+            entries[id] = nil
+            entries[new + id.dropFirst(old.count)] = entry
+        }
+    }
+
     public func resumePosition(_ id: String) -> Double { entries[id]?.position ?? 0 }
     public func isWatched(_ id: String) -> Bool { entries[id]?.watched ?? false }
     public func progress(_ id: String) -> Double {
