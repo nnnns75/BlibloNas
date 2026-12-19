@@ -1,0 +1,141 @@
+import Foundation
+
+public struct VideoFile: Codable, Hashable, Identifiable {
+    public var sourceID: UUID
+    /// Chemin relatif au dossier de la source.
+    public var path: String
+    /// Noms des fichiers de sous-titres voisins.
+    public var subtitles: [String]
+    public var addedAt: Date
+    public var id: String { sourceID.uuidString + "/" + path }
+    public var name: String { String(path.split(separator: "/").last ?? "") }
+
+    public init(sourceID: UUID, path: String, subtitles: [String], addedAt: Date) {
+        self.sourceID = sourceID
+        self.path = path
+        self.subtitles = subtitles
+        self.addedAt = addedAt
+    }
+}
+
+public struct Entry: Codable, Hashable, Identifiable {
+    public var file: VideoFile
+    public var season: Int?
+    public var episode: Int?
+    public var id: String { file.id }
+}
+
+public struct Metadata: Codable, Hashable {
+    public var title: String
+    public var overview: String
+    public var poster: URL?
+    public var backdrop: URL?
+    public var year: Int?
+    public var tmdbID: Int?
+    public var genres: [String]?
+    public var cast: [String]?
+
+    public init(title: String, overview: String, poster: URL?, backdrop: URL?, year: Int?, tmdbID: Int?) {
+        self.title = title
+        self.overview = overview
+        self.poster = poster
+        self.backdrop = backdrop
+        self.year = year
+        self.tmdbID = tmdbID
+    }
+}
+
+public enum MediaKind: String, Codable, CaseIterable { case movie, series, anime }
+
+public struct MediaItem: Codable, Hashable, Identifiable {
+    public var id: String
+    public var kind: MediaKind
+    public var title: String
+    public var year: Int?
+    public var entries: [Entry]
+    public var metadata: Metadata?
+    public var episodeTitles: [String: String] = [:]
+
+    public var displayTitle: String { metadata?.title ?? title }
+    public var displayYear: Int? { metadata?.year ?? year }
+    public var addedAt: Date { entries.map(\.file.addedAt).max() ?? .distantPast }
+    public var isEpisodic: Bool { entries.contains { $0.episode != nil } }
+
+    public func entry(after id: String) -> Entry? {
+        guard isEpisodic, let i = entries.firstIndex(where: { $0.id == id }), i + 1 < entries.count else { return nil }
+        return entries[i + 1]
+    }
+
+    /// Premier élément non vu, pour le bouton de lecture.
+    public func upNext(_ watch: WatchStore) -> Entry? {
+        entries.first { !watch.isWatched($0.id) } ?? entries.first
+    }
+}
+
+public struct SeasonInfo: Codable, Hashable {
+    public var number: Int
+    public var episodes: Int
+    public init(number: Int, episodes: Int) {
+        self.number = number
+        self.episodes = episodes
+    }
+}
+
+public enum Library {
+    static let videoExtensions: Set<String> = ["mkv", "mp4", "m4v", "avi", "mov", "ts", "m2ts", "wmv", "mpg", "mpeg", "flv", "webm", "ogm", "iso"]
+    static let subtitleExtensions: Set<String> = ["srt", "ass", "ssa", "vtt", "sub"]
+
+    public static func isVideo(_ name: String) -> Bool {
+        videoExtensions.contains((name as NSString).pathExtension.lowercased())
+    }
+
+    /// Dossiers techniques (corbeille et vignettes QNAP, fichiers cachés).
+    public static func isJunk(_ name: String) -> Bool {
+        name.hasPrefix(".") || name.hasPrefix("@")
+    }
+
+    public static func subtitles(for video: String, in names: [String]) -> [String] {
+        let stem = (video as NSString).deletingPathExtension + "."
+        return names.filter { $0.hasPrefix(stem) && subtitleExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
+    }
+
+    public static func normalize(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "fr"))
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    public static func build(_ files: [VideoFile], sources: [Source], previous: [MediaItem]) -> [MediaItem] {
+        let old = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let anime = Set(sources.filter(\.isAnime).map(\.id))
+        var items: [String: MediaItem] = [:]
+        for file in files {
+            let p = FilenameParser.parse(file.path, animeFolder: anime.contains(file.sourceID))
+            let kind: MediaKind = p.isAnime ? .anime : (p.episode != nil ? .series : .movie)
+            var key = "\(kind.rawValue):\(normalize(p.title))"
+            if p.episode == nil { key += ":\(p.year ?? 0)" }
+            var item = items[key] ?? MediaItem(id: key, kind: kind, title: p.title, year: p.year, entries: [],
+                                               metadata: old[key]?.metadata,
+                                               episodeTitles: old[key]?.episodeTitles ?? [:])
+            item.entries.append(Entry(file: file, season: p.season, episode: p.episode))
+            items[key] = item
+        }
+        return items.values.map { item in
+            var item = item
+            item.entries.sort {
+                ($0.season ?? 1, $0.episode ?? 0, $0.file.path) < ($1.season ?? 1, $1.episode ?? 0, $1.file.path)
+            }
+            return item
+        }.sorted { normalize($0.title) < normalize($1.title) }
+    }
+
+    /// Convertit une numérotation continue (épisode 27) en saison et épisode.
+    public static func locate(absolute: Int, in seasons: [SeasonInfo]) -> (season: Int, episode: Int)? {
+        var left = absolute
+        for s in seasons.filter({ $0.number > 0 }).sorted(by: { $0.number < $1.number }) {
+            if left <= s.episodes { return (s.number, left) }
+            left -= s.episodes
+        }
+        return nil
+    }
+}
