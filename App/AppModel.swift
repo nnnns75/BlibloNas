@@ -44,13 +44,14 @@ final class AppModel: ObservableObject {
     @Published var tmdbKey = "" { didSet { Keychain.set("tmdb", tmdbKey) } }
     @Published var subtitlesKey = "" { didSet { Keychain.set("opensubtitles", subtitlesKey) } }
 
-    /// Clé fournie à la compilation (vide si le secret n'existe pas).
-    static let builtInTMDBKey: String = {
-        let key = Bundle.main.object(forInfoDictionaryKey: "TMDBKey") as? String ?? ""
+    /// Clés fournies à la compilation (vides si les secrets n'existent pas).
+    private static func builtIn(_ name: String) -> String {
+        let key = Bundle.main.object(forInfoDictionaryKey: name) as? String ?? ""
         return key.hasPrefix("$") ? "" : key
-    }()
-    /// La clé saisie dans les réglages l'emporte.
-    var effectiveTMDBKey: String { tmdbKey.isEmpty ? Self.builtInTMDBKey : tmdbKey }
+    }
+    /// Une clé saisie dans les réglages l'emporte.
+    var effectiveTMDBKey: String { tmdbKey.isEmpty ? Self.builtIn("TMDBKey") : tmdbKey }
+    var effectiveSubtitlesKey: String { subtitlesKey.isEmpty ? Self.builtIn("OpenSubtitlesKey") : subtitlesKey }
 
     var memory: [String: TrackMemory] = [:] { didSet { save(memory, "memory") } }
     private var manual: [String: Metadata] = [:] { didSet { save(manual, "manual") } }

@@ -10,6 +10,7 @@ jobs:
     env:
       # Secret facultatif du dépôt : la clé n'apparaît jamais dans le code.
       TMDB_KEY: ${{ secrets.TMDB_KEY }}
+      OPENSUBTITLES_KEY: ${{ secrets.OPENSUBTITLES_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Tests

@@ -87,7 +87,7 @@ struct SubtitleSearch: View {
     }
 
     private func search() async {
-        guard !model.subtitlesKey.isEmpty else {
+        guard !model.effectiveSubtitlesKey.isEmpty else {
             message = "Ajoutez une clé OpenSubtitles dans les réglages."
             return
         }
@@ -98,7 +98,7 @@ struct SubtitleSearch: View {
         let language = item?.kind == .anime ? model.prefs.animeSubtitles : model.prefs.subtitles
         let request = OpenSubtitles.search(title, season: numbering?.season, episode: numbering?.episode,
                                            language: language.code.isEmpty ? "fr" : language.code,
-                                           key: model.subtitlesKey)
+                                           key: model.effectiveSubtitlesKey)
         do {
             results = try OpenSubtitles.results(await MetadataService.data(request))
             message = results.isEmpty ? "Aucun sous-titre trouvé." : ""
@@ -110,7 +110,7 @@ struct SubtitleSearch: View {
     private func download(_ result: SubtitleResult) async {
         message = "Téléchargement…"
         do {
-            let answer = try await MetadataService.data(OpenSubtitles.download(result.fileID, key: model.subtitlesKey))
+            let answer = try await MetadataService.data(OpenSubtitles.download(result.fileID, key: model.effectiveSubtitlesKey))
             let link = try OpenSubtitles.link(answer)
             let content = try await MetadataService.data(URLRequest(url: link))
             let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
