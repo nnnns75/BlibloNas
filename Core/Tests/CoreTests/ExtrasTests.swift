@@ -29,3 +29,17 @@ final class ExtrasTests: XCTestCase {
         XCTAssertTrue(TMDB.details(id: 5, movie: true, key: "k").url!.absoluteString.contains("movie/5?"))
     }
 }
+
+final class NumberingTests: XCTestCase {
+    func testNumbering() {
+        let src = Source(name: "n", proto: .smb, host: "h", path: "p", isAnime: true)
+        let file = VideoFile(sourceID: src.id, path: "T 15.mkv", subtitles: [], addedAt: Date(timeIntervalSince1970: 0))
+        var item = Library.build([file], sources: [src], previous: [])[0]
+        XCTAssertEqual(item.numbering(item.entries[0]).season, 1)
+        XCTAssertEqual(item.numbering(item.entries[0]).episode, 15)
+        item.seasons = [SeasonInfo(number: 1, episodes: 12), SeasonInfo(number: 2, episodes: 12)]
+        XCTAssertEqual(item.numbering(item.entries[0]).season, 2)
+        XCTAssertEqual(item.numbering(item.entries[0]).episode, 3)
+        XCTAssertEqual(Library.build([file], sources: [src], previous: [item])[0].seasons?.count, 2)
+    }
+}

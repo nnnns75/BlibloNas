@@ -1,15 +1,24 @@
-# Installer BlibloNas (essai technique)
+# Installer et régler BlibloNas
 
-## 1. Récupérer l'application
-Sur GitHub, onglet Actions, dernière compilation réussie : télécharger `BlibloNas-tvOS` et
-`BlibloNas-iOS`, puis décompresser pour obtenir les fichiers `.ipa`.
+## Installation
+1. Sur GitHub, onglet Actions, dernière compilation réussie : télécharger `BlibloNas-tvOS` (Apple TV)
+   ou `BlibloNas-iOS` (iPad, iPhone), puis décompresser pour obtenir le fichier `.ipa`.
+2. Installer le `.ipa` avec Sideloadly. Avec un identifiant Apple gratuit, l'opération est à refaire
+   tous les 7 jours.
 
-## 2. Apple TV, depuis le Deck
-1. Une seule fois : `sudo systemctl enable --now avahi-daemon`
-2. `scripts/atvloadly.sh start`
-3. Apple TV : Réglages → Télécommandes et appareils → App Télécommande et appareils.
-4. Sur le Deck, ouvrir http://127.0.0.1:5533, cliquer sur l'Apple TV et l'appairer.
-5. Choisir `BlibloNas-tvOS.ipa`, saisir l'identifiant Apple créé pour cet usage, installer.
+## Premier lancement
+1. Accueil → « Ajouter mon NAS » : protocole (SMB conseillé, FTP ou SFTP), adresse, utilisateur, mot
+   de passe, puis « Parcourir le NAS… » pour choisir le dossier. Cocher « Dossier d'animés » au besoin.
+2. Réglages → Services en ligne : clé TMDB (themoviedb.org → Paramètres → API) et clé OpenSubtitles
+   (opensubtitles.com → API consumers). Puis « Récupérer à nouveau les affiches ».
 
-## 3. Résultats de l'essai
-À remplir : variante atvloadly qui fonctionne, fluidité, format du fichier testé, date d'expiration.
+Sans clé TMDB, les films et séries n'ont pas d'affiche ; les animés utilisent AniList.
+
+## Nommer les fichiers pour une bonne reconnaissance
+- `Films/Dune (2021).mkv`
+- `Series/Dark/Saison 1/Dark S01E02.mkv`
+- `Animes/[Groupe] Titre - 27 [1080p].mkv`
+
+## Pas encore disponible
+Synchro entre appareils, Plex, Jellyfin, Emby, services cloud, Trakt, téléchargement hors ligne,
+AFP, garantie Dolby Vision / Atmos.

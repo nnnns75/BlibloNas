@@ -39,6 +39,10 @@ correction manuelle d'une mauvaise identification.
 - Publier sur l'App Store.
 - Installer quoi que ce soit sur le NAS ou sur le Raspberry Pi (Pi-hole inchangé).
 
+> Décision du 2026-12-19 : application complète sans étape d’essai, SMB, FTP et SFTP (pas d’AFP),
+> présentation façon Netflix sur fond noir, vues liste et affiches dans les dossiers, installation par
+> Sideloadly.
+
 L'app serait un échec si elle compilait mais saccadait sur les fichiers habituels du NAS, ou si le
 renouvellement hebdomadaire demandait une manipulation à chaque fois.
 

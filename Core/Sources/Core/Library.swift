@@ -54,7 +54,17 @@ public struct MediaItem: Codable, Hashable, Identifiable {
     public var year: Int?
     public var entries: [Entry]
     public var metadata: Metadata?
+    /// Clé « saison-épisode ».
     public var episodeTitles: [String: String] = [:]
+    /// Découpage en saisons donné par TMDB, pour la numérotation continue des animés.
+    public var seasons: [SeasonInfo]?
+
+    public func numbering(_ entry: Entry) -> (season: Int, episode: Int) {
+        let episode = entry.episode ?? 0
+        if let season = entry.season { return (season, episode) }
+        if let seasons, let found = Library.locate(absolute: episode, in: seasons) { return found }
+        return (1, episode)
+    }
 
     public var displayTitle: String { metadata?.title ?? title }
     public var displayYear: Int? { metadata?.year ?? year }
@@ -116,7 +126,7 @@ public enum Library {
             if p.episode == nil { key += ":\(p.year ?? 0)" }
             var item = items[key] ?? MediaItem(id: key, kind: kind, title: p.title, year: p.year, entries: [],
                                                metadata: old[key]?.metadata,
-                                               episodeTitles: old[key]?.episodeTitles ?? [:])
+                                               episodeTitles: old[key]?.episodeTitles ?? [:], seasons: old[key]?.seasons)
             item.entries.append(Entry(file: file, season: p.season, episode: p.episode))
             items[key] = item
         }

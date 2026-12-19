@@ -1,0 +1,201 @@
+import Core
+import SwiftUI
+
+struct PlaybackPrefs: Codable, Equatable {
+    var audio = Language.french
+    var subtitles = Language.french
+    var mode = SubtitleMode.forcedOnly
+    var animeAudio = Language.japanese
+    var animeSubtitles = Language.french
+    var animeMode = SubtitleMode.always
+    var subtitleSize = 16
+    var subtitleColor = 16_777_215
+    var subtitleBackground = false
+    var autoNext = true
+    var skipBack = 15
+    var skipForward = 30
+}
+
+/// Choix fait pendant la lecture, repris pour le reste de la série.
+struct TrackMemory: Codable {
+    var audio: String?
+    var subtitle: String?
+}
+
+struct PlayRequest: Identifiable {
+    let id = UUID()
+    let item: MediaItem?
+    let entry: Entry
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var sources: [Source] = [] { didSet { save(sources, "sources") } }
+    @Published private(set) var items: [MediaItem] = []
+    @Published var watch = WatchStore() { didSet { save(watch, "watch") } }
+    @Published var favorites: Set<String> = [] { didSet { save(favorites, "favorites") } }
+    @Published var prefs = PlaybackPrefs() { didSet { save(prefs, "prefs") } }
+    @Published private(set) var scanning = false
+    @Published var status = ""
+    @Published var playing: PlayRequest?
+    @Published var tmdbKey = "" { didSet { Keychain.set("tmdb", tmdbKey) } }
+    @Published var subtitlesKey = "" { didSet { Keychain.set("opensubtitles", subtitlesKey) } }
+
+    var memory: [String: TrackMemory] = [:] { didSet { save(memory, "memory") } }
+    private var manual: [String: Metadata] = [:] { didSet { save(manual, "manual") } }
+    private var files: [VideoFile] = []
+    private var started = false
+
+    private struct Cache: Codable {
+        var files: [VideoFile]
+        var items: [MediaItem]
+    }
+
+    private var cacheURL: URL {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("library.json")
+    }
+
+    init() {
+        sources = load("sources") ?? []
+        watch = load("watch") ?? WatchStore()
+        favorites = load("favorites") ?? []
+        prefs = load("prefs") ?? PlaybackPrefs()
+        memory = load("memory") ?? [:]
+        manual = load("manual") ?? [:]
+        tmdbKey = Keychain.get("tmdb")
+        subtitlesKey = Keychain.get("opensubtitles")
+        if let data = try? Data(contentsOf: cacheURL), let cache = try? JSONDecoder().decode(Cache.self, from: data) {
+            files = cache.files
+            items = cache.items
+        }
+    }
+
+    private func save<T: Encodable>(_ value: T, _ key: String) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(value), forKey: key)
+    }
+
+    private func load<T: Decodable>(_ key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+
+    private func saveCache() {
+        try? JSONEncoder().encode(Cache(files: files, items: items)).write(to: cacheURL, options: .atomic)
+    }
+
+    func password(_ source: Source) -> String { Keychain.get(source.id.uuidString) }
+    func source(_ id: UUID) -> Source? { sources.first { $0.id == id } }
+
+    /// Au lancement : tvOS peut avoir vidé le cache, on reconstruit alors la bibliothèque.
+    func start() async {
+        guard !started else { return }
+        started = true
+        if files.isEmpty, !sources.isEmpty { await scan() }
+    }
+
+    func scan() async {
+        guard !scanning else { return }
+        scanning = true
+        defer { scanning = false }
+        var all: [VideoFile] = []
+        var errors: [String] = []
+        for source in sources {
+            let previous = files.filter { $0.sourceID == source.id }
+            do {
+                all += try await NetworkBrowser.videos(source, password: password(source), previous: previous) {
+                    status = "\(source.name) : \($0) vidéos"
+                }
+            } catch {
+                // NAS éteint : on garde ce qu'on connaissait.
+                all += previous
+                errors.append(source.name)
+            }
+        }
+        files = all
+        rebuild()
+        await enrichAll()
+        status = errors.isEmpty ? "" : "Injoignable : " + errors.joined(separator: ", ")
+    }
+
+    private func rebuild() {
+        var built = Library.build(files, sources: sources, previous: items)
+        for i in built.indices {
+            if let chosen = manual[built[i].id] { built[i].metadata = chosen }
+        }
+        items = built
+        saveCache()
+    }
+
+    private func enrichAll() async {
+        let ids = items.map(\.id)
+        for (n, id) in ids.enumerated() {
+            guard let item = items.first(where: { $0.id == id }) else { continue }
+            status = "Affiches et informations : \(n + 1)/\(ids.count)"
+            let enriched = await MetadataService.enrich(item, key: tmdbKey)
+            if enriched != item, let i = items.firstIndex(where: { $0.id == id }) { items[i] = enriched }
+        }
+        saveCache()
+    }
+
+    func refreshMetadata() async {
+        for i in items.indices where manual[items[i].id] == nil {
+            items[i].metadata = nil
+            items[i].episodeTitles = [:]
+        }
+        guard !scanning else { return }
+        scanning = true
+        await enrichAll()
+        scanning = false
+        status = ""
+    }
+
+    func choose(_ metadata: Metadata, for id: String) async {
+        guard let i = items.firstIndex(where: { $0.id == id }) else { return }
+        items[i].metadata = metadata
+        items[i].episodeTitles = [:]
+        items[i].seasons = nil
+        let enriched = await MetadataService.details(items[i], key: tmdbKey)
+        guard let j = items.firstIndex(where: { $0.id == id }) else { return }
+        items[j] = enriched
+        manual[id] = enriched.metadata
+        saveCache()
+    }
+
+    func addOrUpdate(_ source: Source, password: String) {
+        Keychain.set(source.id.uuidString, password)
+        if let i = sources.firstIndex(where: { $0.id == source.id }) {
+            sources[i] = source
+        } else {
+            sources.append(source)
+        }
+        Task { await scan() }
+    }
+
+    func remove(_ source: Source) {
+        Keychain.set(source.id.uuidString, "")
+        sources.removeAll { $0.id == source.id }
+        files.removeAll { $0.sourceID == source.id }
+        rebuild()
+    }
+
+    func item(forFile id: String) -> MediaItem? {
+        items.first { $0.entries.contains { $0.id == id } }
+    }
+
+    func play(_ item: MediaItem?, _ entry: Entry) {
+        playing = PlayRequest(item: item, entry: entry)
+    }
+
+    /// Films et épisodes commencés, et épisode suivant des séries en cours.
+    var continueWatching: [(item: MediaItem, entry: Entry)] {
+        items.compactMap { item -> (MediaItem, Entry, Date)? in
+            let touched = item.entries.compactMap { e in watch.updated(e.id).map { (e, $0) } }
+            guard let last = touched.max(by: { $0.1 < $1.1 }) else { return nil }
+            if watch.resumePosition(last.0.id) > 0 { return (item, last.0, last.1) }
+            guard watch.isWatched(last.0.id), let next = item.entry(after: last.0.id),
+                  !watch.isWatched(next.id) else { return nil }
+            return (item, next, last.1)
+        }
+        .sorted { $0.2 > $1.2 }
+        .map { ($0.0, $0.1) }
+    }
+}

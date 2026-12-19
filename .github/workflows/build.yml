@@ -18,9 +18,14 @@ jobs:
           set -eo pipefail
           for pair in iOS:iphoneos tvOS:appletvos; do
             name=${pair%:*}; sdk=${pair#*:}
-            xcodebuild -project BlibloNas.xcodeproj -scheme "BlibloNas-$name" -configuration Release \
+            if ! xcodebuild -project BlibloNas.xcodeproj -scheme "BlibloNas-$name" -configuration Release \
               -sdk "$sdk" -destination "generic/platform=$name" -derivedDataPath "build/$name" \
-              CODE_SIGNING_ALLOWED=NO build
+              CODE_SIGNING_ALLOWED=NO build > "$name.log" 2>&1; then
+              # Les annotations sont lisibles sans ouvrir le journal.
+              grep -E "error:|error :" "$name.log" | sort -u | head -10 | sed 's/^/::error::/'
+              tail -40 "$name.log"
+              exit 1
+            fi
             mkdir -p "ipa/$name/Payload"
             cp -R "build/$name/Build/Products/Release-$sdk/BlibloNas.app" "ipa/$name/Payload/"
             (cd "ipa/$name" && zip -qry "../../BlibloNas-$name.ipa" Payload)
