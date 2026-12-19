@@ -134,6 +134,7 @@ final class PlayerModel: ObservableObject {
     private func applyPreferences() {
         guard let model, let entry, let source = model.source(entry.file.sourceID) else { return }
         preferencesApplied = true
+        defer { restoreDownloaded(entry) }
         refreshTracks()
         let anime = item?.kind == .anime
         let prefs = model.prefs
@@ -176,7 +177,24 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    /// Sous-titre téléchargé : appliqué tout de suite, et repris à la prochaine lecture.
     func addSubtitle(_ file: URL) {
+        _ = player.addPlaybackSlave(file, type: .subtitle, enforce: true)
+        guard let entry else { return }
+        var saved = Self.downloaded
+        saved[entry.id] = file.lastPathComponent
+        UserDefaults.standard.set(saved, forKey: "downloadedSubtitles")
+    }
+
+    private static var downloaded: [String: String] {
+        UserDefaults.standard.dictionary(forKey: "downloadedSubtitles") as? [String: String] ?? [:]
+    }
+
+    private func restoreDownloaded(_ entry: Entry) {
+        guard let name = Self.downloaded[entry.id] else { return }
+        let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+        // tvOS peut avoir vidé le cache : il faut alors le télécharger à nouveau.
+        guard FileManager.default.fileExists(atPath: file.path) else { return }
         _ = player.addPlaybackSlave(file, type: .subtitle, enforce: true)
     }
 
