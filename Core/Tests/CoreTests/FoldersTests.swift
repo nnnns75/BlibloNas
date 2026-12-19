@@ -85,3 +85,9 @@ final class FoldersTests: XCTestCase {
         XCTAssertTrue(watch.isWatched("T/b.mkv"))
     }
 }
+
+final class CategoryChoiceTests: XCTestCase {
+    func testOnlyThreeCategoriesAreOffered() {
+        XCTAssertEqual(Source.Category.choices.map(\.label), ["Films", "Séries", "Mangas"])
+    }
+}

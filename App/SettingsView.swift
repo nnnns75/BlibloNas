@@ -161,7 +161,7 @@ struct SourceEditor: View {
                         .buttonStyle(.borderless)
                     }
                 }
-                ForEach(Source.Category.allCases) { category in
+                ForEach(Source.Category.choices) { category in
                     Button {
                         picking = category
                     } label: {
@@ -169,7 +169,7 @@ struct SourceEditor: View {
                     }
                     .disabled(draft.url() == nil)
                 }
-                Text("Seuls ces dossiers sont analysés. « Automatique » range chaque fichier d’après son nom.")
+                Text("Seuls ces dossiers sont analysés.")
                     .font(.caption).foregroundStyle(.secondary)
                 TextField("Nom affiché", text: $source.name)
             }

@@ -8,7 +8,7 @@
 
 ## Premier lancement
 1. Accueil → « Ajouter mon NAS » : protocole (SMB conseillé, FTP ou SFTP), adresse, utilisateur, mot
-   de passe, puis « Parcourir le NAS… » puis « Ajouter un dossier » : Films, Séries TV, Mangas ou Automatique. Plusieurs dossiers possibles ; seuls ceux-là sont analysés. Les Blu-ray en dossier (BDMV) et les .m2ts se lisent, pas les images .iso.
+   de passe, puis « Parcourir le NAS… » puis « Ajouter un dossier » : Films, Séries ou Mangas. Plusieurs dossiers possibles ; seuls ceux-là sont analysés. Les Blu-ray en dossier (BDMV) et les .m2ts se lisent, pas les images .iso.
 2. Réglages → Services en ligne : clé TMDB (themoviedb.org → Paramètres → API) et clé OpenSubtitles
    (opensubtitles.com → API consumers). Puis « Récupérer à nouveau les affiches ».
 

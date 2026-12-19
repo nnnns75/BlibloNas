@@ -12,12 +12,14 @@ public struct Source: Codable, Identifiable, Hashable {
     public enum Category: String, Codable, CaseIterable, Identifiable {
         case movies, series, anime, auto
         public var id: String { rawValue }
+        /// « auto » ne reste que pour les réglages d’avant les dossiers typés.
+        public static let choices: [Category] = [.movies, .series, .anime]
         public var label: String {
             switch self {
             case .movies: return "Films"
-            case .series: return "Séries TV"
+            case .series: return "Séries"
             case .anime: return "Mangas"
-            case .auto: return "Automatique"
+            case .auto: return "Ancien réglage (à retirer puis rajouter)"
             }
         }
     }
