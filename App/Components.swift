@@ -109,6 +109,10 @@ struct ItemCard: View {
             }
         }
         .cardStyle()
+        .contextMenu {
+            Button("Marquer vu") { item.entries.forEach { model.watch.setWatched($0.id, true) } }
+            Button("Marquer non vu") { item.entries.forEach { model.watch.setWatched($0.id, false) } }
+        }
     }
 }
 

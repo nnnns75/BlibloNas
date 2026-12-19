@@ -110,13 +110,19 @@ struct BrowseView: View {
             } label: {
                 label(entry, match)
             }
+            .contextMenu {
+                let id = match?.1.id ?? VideoFile(sourceID: source.id, path: path(entry), subtitles: [], addedAt: Date()).id
+                Button(model.watch.isWatched(id) ? "Marquer non vu" : "Marquer vu") {
+                    model.watch.setWatched(id, !model.watch.isWatched(id))
+                }
+            }
         }
     }
 
     @ViewBuilder private func label(_ entry: RemoteEntry, _ match: (MediaItem, Entry)?) -> some View {
         let item = match?.0
         let title = entry.isDirectory ? entry.name : item.map { episodeLabel($0, match!.1) } ?? entry.name
-        let fileID = match?.1.id ?? ""
+        let fileID = match?.1.id ?? VideoFile(sourceID: source.id, path: path(entry), subtitles: [], addedAt: Date()).id
         if grid {
             VStack(spacing: 6) {
                 Poster(url: item?.metadata?.poster, symbol: entry.isDirectory ? "folder.fill" : "film",

@@ -16,7 +16,7 @@ private struct VideoSurface: UIViewRepresentable {
     func updateUIView(_ uiView: UIView, context: Context) {}
 }
 
-private func clock(_ seconds: Double) -> String {
+func clock(_ seconds: Double) -> String {
     let s = max(0, Int(seconds))
     let tail = String(format: "%02d:%02d", s / 60 % 60, s % 60)
     return s >= 3600 ? "\(s / 3600):\(tail)" : tail

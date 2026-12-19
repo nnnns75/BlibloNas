@@ -26,6 +26,7 @@ struct PlayRequest: Identifiable {
     let id = UUID()
     let item: MediaItem?
     let entry: Entry
+    var fromStart = false
 }
 
 @MainActor
@@ -38,6 +39,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var scanning = false
     @Published var status = ""
     @Published var playing: PlayRequest?
+    /// Vidéo entamée en attente du choix « reprendre » ou « depuis le début ».
+    @Published var resumeChoice: PlayRequest?
     @Published var tmdbKey = "" { didSet { Keychain.set("tmdb", tmdbKey) } }
     @Published var subtitlesKey = "" { didSet { Keychain.set("opensubtitles", subtitlesKey) } }
 
@@ -182,7 +185,12 @@ final class AppModel: ObservableObject {
     }
 
     func play(_ item: MediaItem?, _ entry: Entry) {
-        playing = PlayRequest(item: item, entry: entry)
+        let request = PlayRequest(item: item, entry: entry)
+        if watch.resumePosition(entry.id) > 0 {
+            resumeChoice = request
+        } else {
+            playing = request
+        }
     }
 
     /// Films et épisodes commencés, et épisode suivant des séries en cours.

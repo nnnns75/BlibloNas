@@ -22,6 +22,10 @@ struct BlibloNasApp: App {
 struct RootView: View {
     @EnvironmentObject var model: AppModel
 
+    private var askResume: Binding<Bool> {
+        Binding(get: { model.resumeChoice != nil }, set: { if !$0 { model.resumeChoice = nil } })
+    }
+
     var body: some View {
         TabView {
             NavigationStack { HomeView() }
@@ -37,6 +41,16 @@ struct RootView: View {
         }
         .fullScreenCover(item: $model.playing) { request in
             PlayerView(request: request).environmentObject(model)
+        }
+        .confirmationDialog("Cette vidéo est déjà commencée", isPresented: askResume, titleVisibility: .visible,
+                            presenting: model.resumeChoice) { request in
+            Button("Reprendre à \(clock(model.watch.resumePosition(request.entry.id)))") { model.playing = request }
+            Button("Reprendre depuis le début") {
+                var restart = request
+                restart.fromStart = true
+                model.playing = restart
+            }
+            Button("Annuler", role: .cancel) {}
         }
         .task { await model.start() }
     }

@@ -41,13 +41,13 @@ final class PlayerModel: ObservableObject {
         guard entry == nil else { return }
         self.model = model
         item = request.item
-        load(request.entry)
+        load(request.entry, fromStart: request.fromStart)
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
     }
 
-    private func load(_ entry: Entry) {
+    private func load(_ entry: Entry, fromStart: Bool = false) {
         guard let model, let source = model.source(entry.file.sourceID), let url = source.url(for: entry.file.path) else {
             status = .failed
             return
@@ -74,7 +74,7 @@ final class PlayerModel: ObservableObject {
                     ":freetype-color=\(prefs.subtitleColor)",
                     ":freetype-background-color=0",
                     ":freetype-background-opacity=\(prefs.subtitleBackground ? 160 : 0)"]
-        let resume = model.watch.resumePosition(entry.id)
+        let resume = fromStart ? 0 : model.watch.resumePosition(entry.id)
         if resume > 0 { options.append(":start-time=\(Int(resume))") }
         options.forEach { media.addOption($0) }
         player.media = media
