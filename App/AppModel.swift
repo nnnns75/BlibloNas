@@ -44,6 +44,14 @@ final class AppModel: ObservableObject {
     @Published var tmdbKey = "" { didSet { Keychain.set("tmdb", tmdbKey) } }
     @Published var subtitlesKey = "" { didSet { Keychain.set("opensubtitles", subtitlesKey) } }
 
+    /// Clé fournie à la compilation (vide si le secret n'existe pas).
+    static let builtInTMDBKey: String = {
+        let key = Bundle.main.object(forInfoDictionaryKey: "TMDBKey") as? String ?? ""
+        return key.hasPrefix("$") ? "" : key
+    }()
+    /// La clé saisie dans les réglages l'emporte.
+    var effectiveTMDBKey: String { tmdbKey.isEmpty ? Self.builtInTMDBKey : tmdbKey }
+
     var memory: [String: TrackMemory] = [:] { didSet { save(memory, "memory") } }
     private var manual: [String: Metadata] = [:] { didSet { save(manual, "manual") } }
     private var files: [VideoFile] = []
@@ -136,7 +144,7 @@ final class AppModel: ObservableObject {
         for (n, id) in ids.enumerated() {
             guard let item = items.first(where: { $0.id == id }) else { continue }
             status = "Affiches et informations : \(n + 1)/\(ids.count)"
-            let enriched = await MetadataService.enrich(item, key: tmdbKey)
+            let enriched = await MetadataService.enrich(item, key: effectiveTMDBKey)
             if enriched != item, let i = items.firstIndex(where: { $0.id == id }) { items[i] = enriched }
         }
         saveCache()
@@ -159,7 +167,7 @@ final class AppModel: ObservableObject {
         items[i].metadata = metadata
         items[i].episodeTitles = [:]
         items[i].seasons = nil
-        let enriched = await MetadataService.details(items[i], key: tmdbKey)
+        let enriched = await MetadataService.details(items[i], key: effectiveTMDBKey)
         guard let j = items.firstIndex(where: { $0.id == id }) else { return }
         items[j] = enriched
         manual[id] = enriched.metadata

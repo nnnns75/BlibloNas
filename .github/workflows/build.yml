@@ -7,6 +7,9 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
+    env:
+      # Secret facultatif du dépôt : la clé n'apparaît jamais dans le code.
+      TMDB_KEY: ${{ secrets.TMDB_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Tests

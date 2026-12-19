@@ -159,7 +159,7 @@ struct MatchView: View {
                         .cardStyle()
                     }
                 }
-                if model.tmdbKey.isEmpty { Text("Ajoutez une clé TMDB dans les réglages.").foregroundStyle(.secondary) }
+                if model.effectiveTMDBKey.isEmpty { Text("Ajoutez une clé TMDB dans les réglages.").foregroundStyle(.secondary) }
             }
             .padding(Theme.margin)
         }
@@ -171,7 +171,7 @@ struct MatchView: View {
     private func search() async {
         guard let item = model.items.first(where: { $0.id == itemID }) else { return }
         searching = true
-        results = await MetadataService.candidates(query, item: item, key: model.tmdbKey)
+        results = await MetadataService.candidates(query, item: item, key: model.effectiveTMDBKey)
         searching = false
     }
 }

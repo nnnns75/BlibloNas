@@ -34,6 +34,7 @@ targets:
       path: App/Info-iOS.plist
       properties:
         CFBundleDisplayName: BlibloNas
+        TMDBKey: ${TMDB_KEY}
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: BlibloNas accède à votre NAS sur le réseau local pour lire vos vidéos.
@@ -52,6 +53,7 @@ targets:
       path: App/Info-tvOS.plist
       properties:
         CFBundleDisplayName: BlibloNas
+        TMDBKey: ${TMDB_KEY}
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: BlibloNas accède à votre NAS sur le réseau local pour lire vos vidéos.
