@@ -1,0 +1,53 @@
+name: BlibloNas
+options:
+  bundleIdPrefix: app.bliblonas
+packages:
+  Core:
+    path: Core
+targetTemplates:
+  App:
+    type: application
+    sources: [App]
+    dependencies:
+      - package: Core
+    settings:
+      base:
+        PRODUCT_NAME: BlibloNas
+        PRODUCT_BUNDLE_IDENTIFIER: app.bliblonas.essai
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: "1"
+targets:
+  BlibloNas-iOS:
+    templates: [App]
+    platform: iOS
+    deploymentTarget: "16.0"
+    info:
+      path: App/Info-iOS.plist
+      properties:
+        CFBundleDisplayName: BlibloNas
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocalNetworkUsageDescription: BlibloNas accède à votre NAS sur le réseau local pour lire vos vidéos.
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+  BlibloNas-tvOS:
+    templates: [App]
+    platform: tvOS
+    deploymentTarget: "16.0"
+    info:
+      path: App/Info-tvOS.plist
+      properties:
+        CFBundleDisplayName: BlibloNas
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSLocalNetworkUsageDescription: BlibloNas accède à votre NAS sur le réseau local pour lire vos vidéos.
+schemes:
+  BlibloNas-iOS:
+    build:
+      targets:
+        BlibloNas-iOS: all
+  BlibloNas-tvOS:
+    build:
+      targets:
+        BlibloNas-tvOS: all

@@ -1,0 +1,35 @@
+name: build
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests
+        run: swift test --package-path Core
+      - name: Projet
+        run: brew install xcodegen && xcodegen generate
+      - name: IPA non signées
+        run: |
+          set -eo pipefail
+          for pair in iOS:iphoneos tvOS:appletvos; do
+            name=${pair%:*}; sdk=${pair#*:}
+            xcodebuild -project BlibloNas.xcodeproj -scheme "BlibloNas-$name" -configuration Release \
+              -sdk "$sdk" -destination "generic/platform=$name" -derivedDataPath "build/$name" \
+              CODE_SIGNING_ALLOWED=NO build
+            mkdir -p "ipa/$name/Payload"
+            cp -R "build/$name/Build/Products/Release-$sdk/BlibloNas.app" "ipa/$name/Payload/"
+            (cd "ipa/$name" && zip -qry "../../BlibloNas-$name.ipa" Payload)
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlibloNas-iOS
+          path: BlibloNas-iOS.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlibloNas-tvOS
+          path: BlibloNas-tvOS.ipa

@@ -1,0 +1,6 @@
+.DS_Store
+.build/
+*.xcodeproj
+App/Info-*.plist
+*.ipa
+.superpowers/
