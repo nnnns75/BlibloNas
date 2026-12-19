@@ -31,11 +31,19 @@ public struct Source: Codable, Identifiable, Hashable {
 
     /// Adresse d'un élément, relatif au dossier de la source.
     public func url(for relative: String = "") -> URL? {
-        var host = self.host.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let range = host.range(of: "://") { host = String(host[range.upperBound...]) }
-        host = host.trimmingCharacters(in: CharacterSet(charactersIn: "/\\"))
-        guard !host.isEmpty else { return nil }
-        let parts = (path + "/" + relative).replacingOccurrences(of: "\\", with: "/")
+        var address = self.host.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let range = address.range(of: "://") { address = String(address[range.upperBound...]) }
+        // Une adresse collée peut contenir un partage (« nas/Films ») ou un port (« nas:445 »).
+        var pieces = address.replacingOccurrences(of: "\\", with: "/").split(separator: "/").map(String.init)
+        guard !pieces.isEmpty else { return nil }
+        var host = pieces.removeFirst()
+        var port = self.port
+        let halves = host.split(separator: ":")
+        if halves.count == 2, let number = Int(halves[1]) {
+            host = String(halves[0])
+            port = port ?? number
+        }
+        let parts = (pieces + [path, relative]).joined(separator: "/").replacingOccurrences(of: "\\", with: "/")
             .split(separator: "/").map(String.init)
         let encoded = parts.compactMap { $0.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) }
         var components = URLComponents()

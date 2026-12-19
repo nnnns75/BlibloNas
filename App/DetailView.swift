@@ -76,7 +76,7 @@ struct DetailView: View {
                     Label("Ma liste", systemImage: model.favorites.contains(item.id) ? "checkmark" : "plus")
                 }
                 Button {
-                    item.entries.forEach { model.watch.setWatched($0.id, !allWatched) }
+                    model.watch.setWatched(item.entries.map(\.id), !allWatched)
                 } label: {
                     Label(allWatched ? "Marquer non vu" : "Marquer vu", systemImage: allWatched ? "eye.slash" : "eye")
                 }

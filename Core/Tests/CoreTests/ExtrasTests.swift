@@ -80,3 +80,46 @@ final class ClassificationTests: XCTestCase {
         XCTAssertEqual(second[0].kind, .anime)
     }
 }
+
+final class ReviewFixTests: XCTestCase {
+    private let src = Source(name: "n", proto: .smb, host: "h", path: "p")
+    private func file(_ p: String) -> VideoFile {
+        VideoFile(sourceID: src.id, path: p, subtitles: [], addedAt: Date(timeIntervalSince1970: 0))
+    }
+    func testUnreadableFoldersKeepTheirPreviousFiles() {
+        let kept = Library.merge(scanned: [file("a.mkv")], previous: [file("S/b.mkv"), file("Sx/c.mkv"), file("old.mkv")],
+                                 failedFolders: ["S"])
+        XCTAssertEqual(kept.map(\.path), ["a.mkv", "S/b.mkv"])
+    }
+    func testInterruptionIsNotTheEnd() {
+        XCTAssertFalse(PlaybackStatus.isRealEnd(position: 1200, duration: 6000))
+        XCTAssertTrue(PlaybackStatus.isRealEnd(position: 5950, duration: 6000))
+        XCTAssertTrue(PlaybackStatus.isRealEnd(position: 100, duration: 0))
+        XCTAssertNotNil(PlaybackStatus.interrupted.message)
+    }
+    func testPastedAddresses() {
+        func url(_ host: String) -> String? { Source(name: "n", proto: .smb, host: host, path: "F").url()?.absoluteString }
+        XCTAssertEqual(url("nas:445"), "smb://nas:445/F")
+        XCTAssertEqual(url("192.0.2.4/Share"), "smb://192.0.2.4/Share/F")
+        XCTAssertEqual(url("\\\\NAS\\Share"), "smb://NAS/Share/F")
+    }
+    func testRestartAndBatchWatched() {
+        var w = WatchStore()
+        w.record("a", position: 500, duration: 1000)
+        w.restart("a")
+        XCTAssertEqual(w.resumePosition("a"), 0)
+        w.setWatched(["a", "b"], true)
+        XCTAssertTrue(w.isWatched("a") && w.isWatched("b"))
+    }
+    func testDuplicateCopiesAreSkippedByAutoNext() {
+        let item = Library.build(["D/S01E01 720p.mkv", "D/S01E01 1080p.mkv", "D/S01E02.mkv"].map(file),
+                                 sources: [src], previous: [])[0]
+        XCTAssertEqual(item.entry(after: item.entries[0].id)?.episode, 2)
+    }
+    func testOrdinaryWordsAreNotLanguages() {
+        XCTAssertFalse(Language.german.matches("Commentaire de l'auteur - [French]"))
+        XCTAssertFalse(Language.english.matches("Version en français"))
+        XCTAssertTrue(Language.german.matches("film.de"))
+        XCTAssertTrue(Language.french.matches("film.fr"))
+    }
+}

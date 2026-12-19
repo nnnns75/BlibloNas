@@ -56,6 +56,8 @@ final class AppModel: ObservableObject {
     private var manual: [String: Metadata] = [:] { didSet { save(manual, "manual") } }
     private var files: [VideoFile] = []
     private var started = false
+    private var rescanNeeded = false
+    private(set) var lastScanFailed = false
 
     private struct Cache: Codable {
         var files: [VideoFile]
@@ -104,9 +106,19 @@ final class AppModel: ObservableObject {
     }
 
     func scan() async {
-        guard !scanning else { return }
+        guard !scanning else {
+            rescanNeeded = true
+            return
+        }
         scanning = true
         defer { scanning = false }
+        repeat {
+            rescanNeeded = false
+            await scanOnce()
+        } while rescanNeeded
+    }
+
+    private func scanOnce() async {
         var all: [VideoFile] = []
         var errors: [String] = []
         for source in sources {
@@ -121,7 +133,9 @@ final class AppModel: ObservableObject {
                 errors.append(source.name)
             }
         }
-        files = all
+        let existing = Set(sources.map(\.id))
+        files = all.filter { existing.contains($0.sourceID) }
+        lastScanFailed = !errors.isEmpty
         rebuild()
         await enrichAll()
         status = errors.isEmpty ? "" : "Injoignable : " + errors.joined(separator: ", ")
@@ -145,21 +159,24 @@ final class AppModel: ObservableObject {
             guard let item = items.first(where: { $0.id == id }) else { continue }
             status = "Affiches et informations : \(n + 1)/\(ids.count)"
             let enriched = await MetadataService.enrich(item, key: effectiveTMDBKey)
-            if enriched != item, let i = items.firstIndex(where: { $0.id == id }) { items[i] = enriched }
+            // Un choix manuel fait entre-temps l'emporte.
+            if manual[id] == nil, enriched != item, let i = items.firstIndex(where: { $0.id == id }) { items[i] = enriched }
+            if n % 20 == 19 { saveCache() }
         }
         saveCache()
     }
 
     func refreshMetadata() async {
+        guard !scanning else { return }
         for i in items.indices where manual[items[i].id] == nil {
             items[i].metadata = nil
             items[i].episodeTitles = [:]
         }
-        guard !scanning else { return }
         scanning = true
         await enrichAll()
         scanning = false
         status = ""
+        if rescanNeeded { await scan() }
     }
 
     func choose(_ metadata: Metadata, for id: String) async {

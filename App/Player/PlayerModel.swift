@@ -18,13 +18,24 @@ final class PlayerModel: ObservableObject {
     @Published private(set) var rate: Float = 1
     @Published private(set) var ratio = ""
 
-    let player = VLCMediaPlayer()
+    let player: VLCMediaPlayer
     private(set) var item: MediaItem?
     private weak var model: AppModel?
     private var timer: Timer?
     private var startedAt = Date()
     private var preferencesApplied = false
     private var ticks = 0
+
+    init() {
+        let prefs = UserDefaults.standard.data(forKey: "prefs")
+            .flatMap { try? JSONDecoder().decode(PlaybackPrefs.self, from: $0) } ?? PlaybackPrefs()
+        player = VLCMediaPlayer(options: [
+            "--freetype-rel-fontsize=\(prefs.subtitleSize)",
+            "--freetype-color=\(prefs.subtitleColor)",
+            "--freetype-background-color=0",
+            "--freetype-background-opacity=\(prefs.subtitleBackground ? 160 : 0)",
+        ])
+    }
 
     var title: String {
         guard let entry else { return "" }
@@ -68,13 +79,9 @@ final class PlayerModel: ObservableObject {
         let made: VLCMedia? = VLCMedia(url: url)
         guard let media = made else { status = .failed; return }
         var options = vlcCredentials(user: source.user, password: model.password(source))
-        let prefs = model.prefs
-        options += [":network-caching=1500",
-                    ":freetype-rel-fontsize=\(prefs.subtitleSize)",
-                    ":freetype-color=\(prefs.subtitleColor)",
-                    ":freetype-background-color=0",
-                    ":freetype-background-opacity=\(prefs.subtitleBackground ? 160 : 0)"]
-        let resume = fromStart ? 0 : model.watch.resumePosition(entry.id)
+        options.append(":network-caching=1500")
+        if fromStart { model.watch.restart(entry.id) }
+        let resume = model.watch.resumePosition(entry.id)
         if resume > 0 { options.append(":start-time=\(Int(resume))") }
         options.forEach { media.addOption($0) }
         player.media = media
@@ -89,17 +96,27 @@ final class PlayerModel: ObservableObject {
         let length = Double(player.media?.length.intValue ?? 0) / 1000
         if length > 0 { duration = length }
 
-        let ended = player.state == .ended
+        let ended = player.state == .ended || player.state == .stopped
         if status == .opening {
             let started = player.time.intValue > 0
-            let failed = player.state == .error || (ended && !started)
+            let failed = player.state == .error || (player.state == .ended && !started)
             status = .resolve(hasError: failed, hasVideo: started, secondsElapsed: Date().timeIntervalSince(startedAt))
             if status == .failed { player.stop() }
         } else if status == .playing {
             if !preferencesApplied, Date().timeIntervalSince(startedAt) > 1.5 { applyPreferences() }
             ticks += 1
             if ticks % 10 == 0 { remember() }
-            if ended { finish(entry) }
+            if player.state == .paused { paused = true }
+            if player.state == .playing || player.isPlaying { paused = false }
+            if ended || player.state == .error {
+                if PlaybackStatus.isRealEnd(position: time, duration: duration) {
+                    finish(entry)
+                } else {
+                    remember()
+                    status = .interrupted
+                    player.stop()
+                }
+            }
         }
         refreshTracks()
     }
@@ -134,7 +151,6 @@ final class PlayerModel: ObservableObject {
     private func applyPreferences() {
         guard let model, let entry, let source = model.source(entry.file.sourceID) else { return }
         preferencesApplied = true
-        defer { restoreDownloaded(entry) }
         refreshTracks()
         let anime = item?.kind == .anime
         let prefs = model.prefs
@@ -142,6 +158,8 @@ final class PlayerModel: ObservableObject {
         let subtitleLanguage = anime ? prefs.animeSubtitles : prefs.subtitles
         var mode = anime ? prefs.animeMode : prefs.mode
         let memory = memoryKey.flatMap { model.memory[$0] }
+        // Un sous-titre téléchargé a le dernier mot, sauf si « Aucun » a été choisi.
+        defer { if memory?.subtitle != "" { restoreDownloaded(entry) } }
 
         if let name = memory?.audio, let track = audioTracks.first(where: { $0.name == name }) {
             player.currentAudioTrackIndex = Int32(track.index)
@@ -150,6 +168,17 @@ final class PlayerModel: ObservableObject {
         } else if audioLanguage != .original, mode == .forcedOnly, audioTracks.count > 1 {
             // Pas de doublage dans la langue voulue : sous-titres complets.
             mode = .always
+        }
+
+        // Fichiers de sous-titres posés à côté de la vidéo.
+        let folder = entry.file.path.split(separator: "/").dropLast().joined(separator: "/")
+        let preferred = entry.file.subtitles.first {
+            subtitleLanguage.matches(($0 as NSString).deletingPathExtension)
+        } ?? entry.file.subtitles.first
+        for name in entry.file.subtitles {
+            guard let url = source.url(for: folder.isEmpty ? name : folder + "/" + name) else { continue }
+            let force = memory?.subtitle == nil && mode == .always && name == preferred
+            _ = player.addPlaybackSlave(url, type: .subtitle, enforce: force)
         }
 
         if let name = memory?.subtitle {
@@ -164,16 +193,6 @@ final class PlayerModel: ObservableObject {
         }
         if let index = TrackChooser.subtitle(subtitleTracks, language: subtitleLanguage, mode: mode) {
             player.currentVideoSubTitleIndex = Int32(index)
-        }
-
-        // Fichiers de sous-titres posés à côté de la vidéo.
-        let folder = entry.file.path.split(separator: "/").dropLast().joined(separator: "/")
-        let preferred = entry.file.subtitles.first {
-            subtitleLanguage.matches(($0 as NSString).deletingPathExtension)
-        } ?? entry.file.subtitles.first
-        for name in entry.file.subtitles {
-            guard let url = source.url(for: folder.isEmpty ? name : folder + "/" + name) else { continue }
-            _ = player.addPlaybackSlave(url, type: .subtitle, enforce: mode == .always && name == preferred)
         }
     }
 

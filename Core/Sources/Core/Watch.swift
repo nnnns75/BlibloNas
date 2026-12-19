@@ -26,6 +26,17 @@ public struct WatchStore: Codable {
         entries[id] = watched ? WatchEntry(position: 0, duration: 0, watched: true, updated: date) : nil
     }
 
+    public mutating func setWatched(_ ids: [String], _ watched: Bool, at date: Date = Date()) {
+        var copy = self
+        ids.forEach { copy.setWatched($0, watched, at: date) }
+        self = copy
+    }
+
+    /// Oublie la position sans toucher à la marque « vu ».
+    public mutating func restart(_ id: String) {
+        entries[id]?.position = 0
+    }
+
     public func resumePosition(_ id: String) -> Double { entries[id]?.position ?? 0 }
     public func isWatched(_ id: String) -> Bool { entries[id]?.watched ?? false }
     public func progress(_ id: String) -> Double {

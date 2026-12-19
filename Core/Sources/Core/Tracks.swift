@@ -38,8 +38,12 @@ public enum Language: String, Codable, CaseIterable, Identifiable {
     }
 
     public func matches(_ name: String) -> Bool {
-        let words = name.lowercased().components(separatedBy: CharacterSet.letters.inverted)
-        return !aliases.isDisjoint(with: words)
+        let lower = name.lowercased()
+        // Nom de fichier du type « film.de ».
+        if !code.isEmpty, lower.hasSuffix("." + code) { return true }
+        // Ces codes sont aussi des mots courants.
+        let words = lower.components(separatedBy: CharacterSet.letters.inverted)
+        return !aliases.subtracting(["de", "en", "es", "it"]).isDisjoint(with: words)
     }
 }
 

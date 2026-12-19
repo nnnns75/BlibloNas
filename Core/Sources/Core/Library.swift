@@ -86,7 +86,9 @@ public struct MediaItem: Codable, Hashable, Identifiable {
 
     public func entry(after id: String) -> Entry? {
         guard isEpisodic, let i = entries.firstIndex(where: { $0.id == id }), i + 1 < entries.count else { return nil }
-        return entries[i + 1]
+        // Une autre copie du même épisode n'est pas l'épisode suivant.
+        let current = numbering(entries[i])
+        return entries[(i + 1)...].first { numbering($0) != current }
     }
 
     /// Premier élément non vu, pour le bouton de lecture.
@@ -157,6 +159,14 @@ public enum Library {
             item.classify()
             return item
         }.sorted { normalize($0.title) < normalize($1.title) }
+    }
+
+    /// Ajoute aux fichiers trouvés ceux des dossiers devenus illisibles pendant l'analyse.
+    public static func merge(scanned: [VideoFile], previous: [VideoFile], failedFolders: [String]) -> [VideoFile] {
+        let found = Set(scanned.map(\.id))
+        return scanned + previous.filter { file in
+            !found.contains(file.id) && failedFolders.contains { file.path.hasPrefix($0 + "/") }
+        }
     }
 
     /// Films qui se suivent : au moins deux titres d'une même collection, dans l'ordre de sortie.

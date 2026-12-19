@@ -27,6 +27,7 @@ enum NetworkBrowser {
         vlcCredentials(user: source.user, password: password).forEach { media.addOption($0) }
         // Par défaut VLC masque les fichiers .srt et .ass dans les listes.
         media.addOption(":ignore-filetypes=nfo")
+        media.addOption(":sub-autodetect-file=0")
         _ = media.parse(options: VLCMediaParsingOptions(rawValue: 0x01), timeout: 20000)
 
         var done = false
@@ -36,7 +37,10 @@ enum NetworkBrowser {
             if status == .failed || status == .timeout { break }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
-        guard done, let list = media.subitems else { throw BrowseError() }
+        guard done, let list = media.subitems else {
+            media.parseStop()
+            throw BrowseError()
+        }
 
         var entries: [RemoteEntry] = []
         for i in 0..<Int(list.count) {
@@ -58,6 +62,8 @@ enum NetworkBrowser {
         var queue = [""]
         var files: [VideoFile] = []
         var first = true
+        var failed: [String] = []
+        var failuresInARow = 0
         while !queue.isEmpty {
             let folder = queue.removeFirst()
             let entries: [RemoteEntry]
@@ -66,9 +72,14 @@ enum NetworkBrowser {
             } catch {
                 // Un sous-dossier illisible ne doit pas annuler toute l'analyse.
                 if first { throw error }
+                failed.append(folder)
+                failuresInARow += 1
+                // Plusieurs échecs de suite : le NAS ne répond plus.
+                if failuresInARow >= 5 { throw error }
                 continue
             }
             first = false
+            failuresInARow = 0
             let names = entries.filter { !$0.isDirectory }.map(\.name)
             for entry in entries {
                 let path = folder.isEmpty ? entry.name : folder + "/" + entry.name
@@ -83,6 +94,6 @@ enum NetworkBrowser {
             }
             progress(files.count)
         }
-        return files
+        return Library.merge(scanned: files, previous: previous, failedFolders: failed)
     }
 }

@@ -21,6 +21,7 @@ struct BlibloNasApp: App {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     private var askResume: Binding<Bool> {
         Binding(get: { model.resumeChoice != nil }, set: { if !$0 { model.resumeChoice = nil } })
@@ -53,5 +54,8 @@ struct RootView: View {
             Button("Annuler", role: .cancel) {}
         }
         .task { await model.start() }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active && model.lastScanFailed && model.items.isEmpty { Task { await model.scan() } }
+        }
     }
 }

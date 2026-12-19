@@ -33,6 +33,8 @@ struct PlayerView: View {
     @State private var options = false
     @State private var searching = false
     @State private var idle = 0
+    @State private var scrub: Double?
+    @FocusState private var focused: String?
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -42,14 +44,16 @@ struct PlayerView: View {
             if let message = playback.status.message {
                 VStack(spacing: 20) {
                     Text(message).multilineTextAlignment(.center)
-                    if playback.status == .failed { Button("Fermer") { dismiss() } }
+                    if playback.status == .failed || playback.status == .interrupted { Button("Fermer") { dismiss() } }
                 }
                 .padding()
             }
-            if !controls && playback.status != .failed { catcher }
-            if controls && playback.status != .failed { overlay }
+            if !controls && !stopped { catcher }
+            if controls && !stopped { overlay }
         }
         .foregroundStyle(.white)
+        // Se déplacer entre les boutons compte comme une activité.
+        .onChange(of: focused) { _ in idle = 0 }
         #if os(tvOS)
         .onExitCommand {
             if controls && playback.status == .playing { controls = false } else { dismiss() }
@@ -71,6 +75,8 @@ struct PlayerView: View {
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
+            // Sur Apple TV, ouvrir un menu fait aussi « disparaître » l'écran.
+            guard !options && !searching else { return }
             playback.stop()
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -85,6 +91,8 @@ struct PlayerView: View {
             if idle >= 6 && !playback.paused && !options && !searching && playback.status == .playing { controls = false }
         }
     }
+
+    private var stopped: Bool { playback.status == .failed || playback.status == .interrupted }
 
     private func show() {
         idle = 0
@@ -124,8 +132,14 @@ struct PlayerView: View {
             #if os(tvOS)
             ProgressView(value: playback.duration > 0 ? min(playback.time / playback.duration, 1) : 0)
             #else
-            Slider(value: Binding(get: { playback.time }, set: { playback.seek(to: $0); idle = 0 }),
-                   in: 0...max(playback.duration, 1))
+            // Un seul saut, au moment où le doigt se lève.
+            Slider(value: Binding(get: { scrub ?? playback.time }, set: { scrub = $0; idle = 0 }),
+                   in: 0...max(playback.duration, 1)) { editing in
+                if !editing, let target = scrub {
+                    playback.seek(to: target)
+                    scrub = nil
+                }
+            }
             #endif
             HStack {
                 Text(clock(playback.time))
@@ -159,5 +173,6 @@ struct PlayerView: View {
         } label: {
             Image(systemName: symbol).font(.title2).padding(8)
         }
+        .focused($focused, equals: symbol)
     }
 }
