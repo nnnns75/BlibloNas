@@ -158,7 +158,9 @@ struct SourceEditor: View {
                         } label: {
                             Image(systemName: "trash")
                         }
+                        #if os(iOS)
                         .buttonStyle(.borderless)
+                        #endif
                     }
                 }
                 ForEach(Source.Category.choices) { category in
