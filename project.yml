@@ -4,12 +4,17 @@ options:
 packages:
   Core:
     path: Core
+  VLCKitSPM:
+    url: https://github.com/tylerjonesio/vlckit-spm
+    exactVersion: 3.6.0
 targetTemplates:
   App:
     type: application
     sources: [App]
     dependencies:
       - package: Core
+      - package: VLCKitSPM
+        product: VLCKitSPM
     settings:
       base:
         PRODUCT_NAME: BlibloNas
