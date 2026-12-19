@@ -76,11 +76,16 @@ public enum TMDB {
         public var genres: [String]
         public var cast: [String]
         public var seasons: [SeasonInfo]
+        public var collection: String?
+        public var japaneseAnimation: Bool
     }
 
     public static func details(_ data: Data) throws -> Details {
         struct Show: Decodable {
-            struct G: Decodable { var name: String }
+            struct G: Decodable { var id: Int?; var name: String }
+            struct Col: Decodable { var name: String }
+            var original_language: String?
+            var belongs_to_collection: Col?
             struct C: Decodable { var cast: [P] }
             struct P: Decodable { var name: String; var character: String? }
             struct S: Decodable { var season_number, episode_count: Int }
@@ -94,7 +99,9 @@ public enum TMDB {
             cast: (show.credits?.cast ?? []).prefix(10).map { p in
                 p.character.map { $0.isEmpty ? p.name : "\(p.name) (\($0))" } ?? p.name
             },
-            seasons: (show.seasons ?? []).map { SeasonInfo(number: $0.season_number, episodes: $0.episode_count) })
+            seasons: (show.seasons ?? []).map { SeasonInfo(number: $0.season_number, episodes: $0.episode_count) },
+            collection: show.belongs_to_collection?.name,
+            japaneseAnimation: show.original_language == "ja" && (show.genres ?? []).contains { $0.id == 16 })
     }
 
     public static func episodeTitles(_ data: Data) throws -> [Int: String] {

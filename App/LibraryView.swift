@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 struct LibraryView: View {
-    enum Filter: String, CaseIterable { case movie = "Films", series = "Séries", anime = "Animés", favorites = "Ma liste" }
+    enum Filter: String, CaseIterable { case movie = "Films", saga = "Sagas", series = "Séries TV", anime = "Mangas", favorites = "Ma liste" }
     enum Sort: String, CaseIterable { case title = "Titre", added = "Date d’ajout", year = "Année" }
 
     @EnvironmentObject var model: AppModel
@@ -11,9 +11,11 @@ struct LibraryView: View {
     @State private var genre = ""
 
     private var filtered: [MediaItem] {
+        let standalone = Set(model.standaloneMovies.map(\.id))
         let list = model.items.filter {
             switch filter {
-            case .movie: return $0.kind == .movie
+            case .movie: return standalone.contains($0.id)
+            case .saga: return false
             case .series: return $0.kind == .series
             case .anime: return $0.kind == .anime
             case .favorites: return model.favorites.contains($0.id)
@@ -35,6 +37,16 @@ struct LibraryView: View {
                     ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if filter == .saga {
+                    let sagas = Library.sagas(model.items)
+                    if sagas.isEmpty {
+                        Text("Les sagas apparaissent quand au moins deux films d’une même série sont présents (clé TMDB nécessaire).")
+                            .foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                    LazyVGrid(columns: Theme.posterColumns, spacing: Theme.spacing) {
+                        ForEach(sagas) { SagaCard(saga: $0) }
+                    }
+                }
                 HStack {
                     Picker("Tri", selection: $sort) {
                         ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
@@ -44,7 +56,7 @@ struct LibraryView: View {
                         ForEach(genres, id: \.self) { Text($0).tag($0) }
                     }
                 }
-                if list.isEmpty {
+                if list.isEmpty && filter != .saga {
                     Text("Rien ici pour l’instant.").foregroundStyle(.secondary).padding(.top, 40)
                 }
                 LazyVGrid(columns: Theme.posterColumns, spacing: Theme.spacing) {
@@ -57,6 +69,31 @@ struct LibraryView: View {
         }
         .navigationTitle("Bibliothèque")
         .blackScreen()
+    }
+}
+
+struct SagaCard: View {
+    @EnvironmentObject var model: AppModel
+    let saga: Saga
+
+    var body: some View {
+        NavigationLink {
+            ScrollView {
+                LazyVGrid(columns: Theme.posterColumns, spacing: Theme.spacing) {
+                    ForEach(saga.movies) { ItemCard(item: $0) }
+                }
+                .padding(Theme.margin)
+            }
+            .navigationTitle(saga.name)
+            .blackScreen()
+        } label: {
+            VStack(spacing: 6) {
+                Poster(url: saga.movies.first?.metadata?.poster,
+                       watched: saga.movies.allSatisfy { m in m.entries.allSatisfy { model.watch.isWatched($0.id) } })
+                PosterLabel(title: saga.name, subtitle: "\(saga.movies.count) films")
+            }
+        }
+        .cardStyle()
     }
 }
 

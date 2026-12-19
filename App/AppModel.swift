@@ -122,7 +122,10 @@ final class AppModel: ObservableObject {
     private func rebuild() {
         var built = Library.build(files, sources: sources, previous: items)
         for i in built.indices {
-            if let chosen = manual[built[i].id] { built[i].metadata = chosen }
+            if let chosen = manual[built[i].id] {
+                built[i].metadata = chosen
+                built[i].classify()
+            }
         }
         items = built
         saveCache()
@@ -178,6 +181,12 @@ final class AppModel: ObservableObject {
         sources.removeAll { $0.id == source.id }
         files.removeAll { $0.sourceID == source.id }
         rebuild()
+    }
+
+    /// Films qui n'appartiennent pas à une saga affichée.
+    var standaloneMovies: [MediaItem] {
+        let grouped = Set(Library.sagas(items).flatMap { $0.movies.map(\.id) })
+        return items.filter { $0.kind == .movie && !grouped.contains($0.id) }
     }
 
     func item(forFile id: String) -> MediaItem? {

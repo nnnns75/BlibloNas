@@ -34,6 +34,9 @@ enum MetadataService {
            let details = try? TMDB.details(raw) {
             item.metadata?.genres = details.genres
             item.metadata?.cast = details.cast
+            item.metadata?.collection = details.collection
+            item.metadata?.japaneseAnimation = details.japaneseAnimation
+            item.classify()
             if !details.seasons.isEmpty { item.seasons = details.seasons }
         }
         guard item.isEpisodic else { return item }

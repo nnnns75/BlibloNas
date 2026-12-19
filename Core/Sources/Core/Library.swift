@@ -34,6 +34,9 @@ public struct Metadata: Codable, Hashable {
     public var tmdbID: Int?
     public var genres: [String]?
     public var cast: [String]?
+    /// Nom de la saga TMDB à laquelle appartient un film.
+    public var collection: String?
+    public var japaneseAnimation: Bool?
 
     public init(title: String, overview: String, poster: URL?, backdrop: URL?, year: Int?, tmdbID: Int?) {
         self.title = title
@@ -68,6 +71,10 @@ public struct MediaItem: Codable, Hashable, Identifiable {
 
     public var displayTitle: String { metadata?.title ?? title }
     public var displayYear: Int? { metadata?.year ?? year }
+    public mutating func classify() {
+        if metadata?.japaneseAnimation == true { kind = .anime }
+    }
+
     public var addedAt: Date { entries.map(\.file.addedAt).max() ?? .distantPast }
     public var isEpisodic: Bool { entries.contains { $0.episode != nil } }
 
@@ -89,6 +96,12 @@ public struct SeasonInfo: Codable, Hashable {
         self.number = number
         self.episodes = episodes
     }
+}
+
+public struct Saga: Identifiable {
+    public var name: String
+    public var movies: [MediaItem]
+    public var id: String { name }
 }
 
 public enum Library {
@@ -135,8 +148,18 @@ public enum Library {
             item.entries.sort {
                 ($0.season ?? 1, $0.episode ?? 0, $0.file.path) < ($1.season ?? 1, $1.episode ?? 0, $1.file.path)
             }
+            item.classify()
             return item
         }.sorted { normalize($0.title) < normalize($1.title) }
+    }
+
+    /// Films qui se suivent : au moins deux titres d'une même collection, dans l'ordre de sortie.
+    public static func sagas(_ items: [MediaItem]) -> [Saga] {
+        let movies = items.filter { $0.kind == .movie && $0.metadata?.collection != nil }
+        return Dictionary(grouping: movies) { $0.metadata?.collection ?? "" }
+            .filter { $0.value.count > 1 }
+            .map { Saga(name: $0.key, movies: $0.value.sorted { ($0.displayYear ?? 0) < ($1.displayYear ?? 0) }) }
+            .sorted { normalize($0.name) < normalize($1.name) }
     }
 
     /// Convertit une numérotation continue (épisode 27) en saison et épisode.

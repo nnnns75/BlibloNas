@@ -21,9 +21,10 @@ struct HomeView: View {
                         resumeRow
                         row("Ajouts récents", model.items.sorted { $0.addedAt > $1.addedAt })
                         row("Ma liste", model.items.filter { model.favorites.contains($0.id) })
-                        row("Films", model.items.filter { $0.kind == .movie })
-                        row("Séries", model.items.filter { $0.kind == .series })
-                        row("Animés", model.items.filter { $0.kind == .anime })
+                        row("Films", model.standaloneMovies)
+                        sagaRow
+                        row("Séries TV", model.items.filter { $0.kind == .series })
+                        row("Mangas", model.items.filter { $0.kind == .anime })
                         ForEach(genres, id: \.self) { genre in
                             row(genre, model.items.filter { ($0.metadata?.genres ?? []).contains(genre) })
                         }
@@ -126,6 +127,21 @@ struct HomeView: View {
                             }
                             .cardStyle()
                         }
+                    }
+                    .padding(.vertical, 12)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var sagaRow: some View {
+        let sagas = Library.sagas(model.items)
+        if !sagas.isEmpty {
+            VStack(alignment: .leading) {
+                Text("Sagas").font(.title3.bold())
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: Theme.spacing) {
+                        ForEach(sagas) { SagaCard(saga: $0).frame(width: Theme.posterWidth) }
                     }
                     .padding(.vertical, 12)
                 }
