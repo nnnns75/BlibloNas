@@ -73,7 +73,7 @@ struct RootView: View {
         // Captures d'écran du README (simulateur) : « -demoScreen fiche ». Absent des .ipa.
         switch UserDefaults.standard.string(forKey: "demoScreen") {
         case "fiche": NavigationStack { DetailView(itemID: "movie:aurore") }
-        case "dossiers": NavigationStack { SourceEditor(source: model.sources.first) }
+        case "dossiers": tabs.onAppear { tab = 2 }
         case "bibliotheque": tabs.onAppear { tab = 1 }
         default: tabs
         }
