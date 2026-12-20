@@ -137,9 +137,9 @@ public enum Library {
         path.split(separator: "/").last?.uppercased() == "BDMV"
     }
 
-    /// Le film principal d'un disque est le clip le plus long.
-    public static func mainClip(_ clips: [(name: String, duration: Double)]) -> String? {
-        clips.filter { $0.duration > 0 }.max { $0.duration < $1.duration }?.name
+    /// Le film principal d'un disque est le plus gros clip (ou le plus long, faute de taille).
+    public static func mainClip(_ clips: [(name: String, weight: Double)]) -> String? {
+        clips.filter { $0.weight > 0 }.max { $0.weight < $1.weight }?.name
     }
 
     public static func normalize(_ s: String) -> String {

@@ -105,6 +105,8 @@ final class PlayerModel: ObservableObject {
             if let clip {
                 self.open(clip, of: source, entry: entry)
             } else {
+                // Dit où ça bloque, pour pouvoir corriger.
+                self.discProgress = "Blu-ray : aucun film trouvé dans \(entry.file.path)/STREAM."
                 self.status = .failed
             }
         }

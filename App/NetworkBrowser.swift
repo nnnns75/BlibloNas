@@ -1,5 +1,6 @@
 import Core
 import Foundation
+import SyncKit
 import VLCKitSPM
 
 struct RemoteEntry: Identifiable, Hashable {
@@ -55,19 +56,26 @@ enum NetworkBrowser {
         }
     }
 
-    /// Cherche dans BDMV/STREAM le clip le plus long. Le résultat est gardé pour la fois suivante.
+    /// Cherche le film dans BDMV/STREAM. En SMB, le plus gros fichier, connu en une requête ;
+    /// sinon le plus long, en ouvrant les clips un à un. Le résultat est gardé pour la fois suivante.
     static func mainClip(_ source: Source, disc: String, password: String,
                          progress: (String) -> Void) async -> String? {
         let key = source.id.uuidString + "/" + disc
-        var saved = UserDefaults.standard.dictionary(forKey: "discClips") as? [String: String] ?? [:]
+        var saved = UserDefaults.standard.dictionary(forKey: "discClipsBySize") as? [String: String] ?? [:]
         if let clip = saved[key] { return clip }
+        if source.proto == .smb, let name = await largestClip(source, disc: disc, password: password) {
+            let path = disc + "/STREAM/" + name
+            saved[key] = path
+            UserDefaults.standard.set(saved, forKey: "discClipsBySize")
+            return path
+        }
 
         guard let top = try? await list(source, disc, password: password),
               let stream = top.first(where: { $0.isDirectory && $0.name.uppercased() == "STREAM" }) else { return nil }
         let folder = disc + "/" + stream.name
         guard let entries = try? await list(source, folder, password: password) else { return nil }
         let names = entries.filter { !$0.isDirectory && $0.name.lowercased().hasSuffix(".m2ts") }.map(\.name)
-        var clips: [(name: String, duration: Double)] = []
+        var clips: [(name: String, weight: Double)] = []
         for (n, name) in names.enumerated() {
             if Task.isCancelled { return nil }
             progress("Recherche du film principal : \(n + 1)/\(names.count)")
@@ -80,8 +88,20 @@ enum NetworkBrowser {
         guard let best = Library.mainClip(clips) else { return nil }
         let path = folder + "/" + best
         saved[key] = path
-        UserDefaults.standard.set(saved, forKey: "discClips")
+        UserDefaults.standard.set(saved, forKey: "discClipsBySize")
         return path
+    }
+
+    private static func largestClip(_ source: Source, disc: String, password: String) async -> String? {
+        guard let full = source.url(), var server = URLComponents(url: full, resolvingAgainstBaseURL: false) else { return nil }
+        server.path = ""
+        var parts = source.sharePath(disc + "/STREAM").split(separator: "/").map(String.init)
+        guard let url = server.url, parts.count > 1 else { return nil }
+        let share = parts.removeFirst()
+        let nas = NASFiles(server: url, share: share, user: source.user, password: password)
+        guard let files = try? await nas.files(in: parts.joined(separator: "/")) else { return nil }
+        let clips = files.filter { $0.name.lowercased().hasSuffix(".m2ts") }
+        return Library.mainClip(clips.map { (name: $0.name, weight: Double($0.size)) })
     }
 
     private static func duration(_ source: Source, _ path: String, password: String) async -> Double {
