@@ -26,6 +26,11 @@ struct SettingsView: View {
                 Button("Actualiser la bibliothèque") { Task { await model.scan() } }.disabled(model.scanning)
                 if !model.status.isEmpty { Text(model.status).font(.caption) }
             }
+            Section("Éléments masqués") {
+                NavigationLink("Afficher la liste (\(model.hiddenPaths.count))") { HiddenView() }
+                Text("Appui long sur un titre, un fichier ou un dossier → « Masquer ». Rien n’est supprimé du NAS.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Synchronisation entre appareils") {
                 Toggle("Activée", isOn: $model.syncEnabled)
                 Button("Synchroniser maintenant") { Task { await model.syncNow() } }.disabled(!model.syncEnabled)
@@ -91,6 +96,29 @@ struct SettingsView: View {
         Picker(title, selection: value) {
             ForEach([10, 15, 30, 60], id: \.self) { Text("\($0) s").tag($0) }
         }
+    }
+}
+
+struct HiddenView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        List {
+            if model.hiddenPaths.isEmpty { Text("Rien n’est masqué.").foregroundStyle(.secondary) }
+            ForEach(model.hiddenPaths.sorted(), id: \.self) { path in
+                Button {
+                    model.unhide(path)
+                } label: {
+                    HStack {
+                        Text(path)
+                        Spacer()
+                        Text("Réafficher").foregroundStyle(Theme.accent)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Masqués")
+        .blackScreen()
     }
 }
 

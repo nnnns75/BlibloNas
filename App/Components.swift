@@ -116,6 +116,7 @@ struct ItemCard: View {
         .contextMenu {
             Button("Marquer vu") { model.watch.setWatched(item.entries.map(\.id), true) }
             Button("Marquer non vu") { model.watch.setWatched(item.entries.map(\.id), false) }
+            Button("Masquer", role: .destructive) { model.hide(item.entries) }
         }
     }
 }

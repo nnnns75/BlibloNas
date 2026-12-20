@@ -86,6 +86,9 @@ final class AppModel: ObservableObject {
     var effectiveTMDBKey: String { tmdbKey.isEmpty ? Self.builtIn("TMDBKey") : tmdbKey }
     var effectiveSubtitlesKey: String { subtitlesKey.isEmpty ? Self.builtIn("OpenSubtitlesKey") : subtitlesKey }
 
+    /// Fichiers et dossiers à ne pas afficher, désignés par leur chemin sur le NAS.
+    @Published private(set) var hidden: [String: Mark] = [:] { didSet { save(hidden, "hidden") } }
+
     var memory: [String: TrackMemory] = [:] { didSet { save(memory, mine("memory")) } }
     private var manual: [String: Metadata] = [:] { didSet { save(manual, "manual") } }
     private var files: [VideoFile] = []
@@ -104,6 +107,7 @@ final class AppModel: ObservableObject {
 
     init() {
         sources = load("sources") ?? []
+        hidden = load("hidden") ?? [:]
         profiles = load("profiles") ?? [:]
         let last = UserDefaults.standard.string(forKey: "profileID") ?? Profile.mainID
         profileID = Profile.visible(profiles).contains { $0.id == last } ? last : Profile.mainID
@@ -116,6 +120,34 @@ final class AppModel: ObservableObject {
             files = cache.files
             items = cache.items
         }
+    }
+
+    // MARK: Éléments masqués
+
+    var hiddenPaths: Set<String> { Set(hidden.filter(\.value.on).keys) }
+
+    func isHidden(_ source: Source, _ path: String) -> Bool {
+        Library.isHidden(source.sharePath(path), by: hiddenPaths)
+    }
+
+    func hide(_ source: Source, _ path: String) {
+        setHidden([source.sharePath(path)], true)
+    }
+
+    func hide(_ entries: [Entry]) {
+        setHidden(entries.compactMap { e in source(e.file.sourceID)?.sharePath(e.file.path) }, true)
+    }
+
+    func unhide(_ path: String) {
+        setHidden([path], false)
+        // Les affiches des titres revenus sont à reprendre.
+        Task { await scan() }
+    }
+
+    private func setHidden(_ paths: [String], _ on: Bool) {
+        for path in paths where !path.isEmpty { hidden[path] = Mark(on: on, updated: Date()) }
+        rebuild()
+        scheduleSync()
     }
 
     // MARK: Profils
@@ -231,7 +263,12 @@ final class AppModel: ObservableObject {
     }
 
     private func rebuild() {
-        var built = Library.build(files, sources: sources, previous: items)
+        let masked = hiddenPaths
+        let shown = files.filter { file in
+            guard let source = source(file.sourceID) else { return true }
+            return !Library.isHidden(source.sharePath(file.path), by: masked)
+        }
+        var built = Library.build(shown, sources: sources, previous: items)
         for i in built.indices {
             if let chosen = manual[built[i].id] {
                 built[i].metadata = chosen
@@ -348,8 +385,10 @@ final class AppModel: ObservableObject {
                 // La liste des profils d'abord : un profil créé ailleurs apparaît ici.
                 var shared = active == Profile.mainID ? local(for: source) : SyncData()
                 shared.profiles = profiles
+                shared.hidden = hidden
                 let answer = try await nas.sync(shared)
                 apply(profiles: answer.profiles ?? [:])
+                apply(hidden: answer.hidden ?? [:])
                 guard active == profileID else { return }
                 if active == Profile.mainID {
                     apply(answer, from: source)
@@ -381,6 +420,13 @@ final class AppModel: ObservableObject {
         let removed = merged.values.filter { $0.deleted && profiles[$0.id]?.deleted == false }.map(\.id)
         profiles = merged
         removed.forEach(forget)
+    }
+
+    private func apply(hidden remote: [String: Mark]) {
+        let merged = hidden.merging(remote) { $1.updated > $0.updated ? $1 : $0 }
+        guard merged != hidden else { return }
+        hidden = merged
+        rebuild()
     }
 
     private func apply(_ data: SyncData, from source: Source) {

@@ -49,7 +49,9 @@ struct BrowseView: View {
     @State private var loading = true
 
     var body: some View {
-        let visible = entries.filter { $0.isDirectory || Library.isVideo($0.name) || Library.isDisc($0.name) }
+        let visible = entries.filter {
+            ($0.isDirectory || Library.isVideo($0.name) || Library.isDisc($0.name)) && !model.isHidden(source, path($0))
+        }
         let index = lookup()
         VStack {
             Picker("Affichage", selection: $grid) {
@@ -110,6 +112,9 @@ struct BrowseView: View {
             } label: {
                 label(entry, match)
             }
+            .contextMenu {
+                Button("Masquer", role: .destructive) { model.hide(source, path(entry)) }
+            }
         } else {
             Button {
                 if let match {
@@ -128,6 +133,7 @@ struct BrowseView: View {
                 Button(model.watch.isWatched(id) ? "Marquer non vu" : "Marquer vu") {
                     model.watch.setWatched(id, !model.watch.isWatched(id))
                 }
+                Button("Masquer", role: .destructive) { model.hide(source, path(entry)) }
             }
         }
     }

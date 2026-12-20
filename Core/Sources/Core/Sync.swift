@@ -18,7 +18,12 @@ public struct SyncData: Codable, Equatable {
     /// Liste des profils, dans le fichier du profil principal seulement.
     public var profiles: [String: Profile]?
 
-    public init(watch: [String: WatchEntry] = [:], favorites: [String: Mark] = [:], profiles: [String: Profile]? = nil) {
+    /// Chemins masqués, communs à tous les profils (fichier du profil principal).
+    public var hidden: [String: Mark]?
+
+    public init(watch: [String: WatchEntry] = [:], favorites: [String: Mark] = [:], profiles: [String: Profile]? = nil,
+                hidden: [String: Mark]? = nil) {
+        self.hidden = hidden
         self.watch = watch
         self.favorites = favorites
         self.profiles = profiles
@@ -27,9 +32,11 @@ public struct SyncData: Codable, Equatable {
     /// Pour chaque élément, le changement le plus récent l'emporte.
     public func merged(with other: SyncData) -> SyncData {
         let people = (profiles ?? [:]).merging(other.profiles ?? [:]) { $1.updated > $0.updated ? $1 : $0 }
+        let masked = (hidden ?? [:]).merging(other.hidden ?? [:]) { $1.updated > $0.updated ? $1 : $0 }
         return SyncData(watch: watch.merging(other.watch) { $1.updated > $0.updated ? $1 : $0 },
                  favorites: favorites.merging(other.favorites) { $1.updated > $0.updated ? $1 : $0 },
-                        profiles: people.isEmpty ? nil : people)
+                        profiles: people.isEmpty ? nil : people,
+                        hidden: masked.isEmpty ? nil : masked)
     }
 }
 

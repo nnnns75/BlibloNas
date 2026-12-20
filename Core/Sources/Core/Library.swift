@@ -132,6 +132,11 @@ public enum Library {
         return names.filter { $0.hasPrefix(stem) && subtitleExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
     }
 
+    /// Fichier masqué, lui-même ou par l'un des dossiers qui le contiennent.
+    public static func isHidden(_ path: String, by hidden: Set<String>) -> Bool {
+        hidden.contains { path == $0 || path.hasPrefix($0 + "/") }
+    }
+
     /// Blu-ray en dossier : le « fichier » désigne le dossier BDMV, ou « index.bdmv » quand le
     /// disque a été copié sans ce dossier.
     public static func isDisc(_ path: String) -> Bool {

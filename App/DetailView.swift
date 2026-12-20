@@ -3,6 +3,7 @@ import SwiftUI
 
 struct DetailView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     let itemID: String
 
     var body: some View {
@@ -83,6 +84,12 @@ struct DetailView: View {
                 } label: {
                     Label(allWatched ? "Marquer non vu" : "Marquer vu", systemImage: allWatched ? "eye.slash" : "eye")
                 }
+                Button {
+                    model.hide(item.entries)
+                    dismiss()
+                } label: {
+                    Label("Masquer", systemImage: "eye.slash.circle")
+                }
                 NavigationLink {
                     MatchView(itemID: item.id, query: item.title)
                 } label: {
@@ -139,6 +146,7 @@ struct DetailView: View {
             Button(model.watch.isWatched(entry.id) ? "Marquer non vu" : "Marquer vu") {
                 model.watch.setWatched(entry.id, !model.watch.isWatched(entry.id))
             }
+            Button("Masquer", role: .destructive) { model.hide([entry]) }
         }
     }
 }
