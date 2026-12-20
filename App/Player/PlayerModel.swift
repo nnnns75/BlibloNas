@@ -96,17 +96,16 @@ final class PlayerModel: ObservableObject {
         }
         discProgress = "Lecture du Blu-ray…"
         discTask = Task { [weak self] in
-            let clip = await NetworkBrowser.mainClip(source, disc: entry.file.path, password: model.password(source)) {
-                self?.discProgress = $0
-            }
-            guard let self, !Task.isCancelled else { return }
-            self.discProgress = ""
-            self.startedAt = Date()
-            if let clip {
+            do {
+                let clip = try await NetworkBrowser.mainClip(source, disc: entry.file.path, password: model.password(source))
+                guard let self, !Task.isCancelled else { return }
+                self.discProgress = ""
+                self.startedAt = Date()
                 self.open(clip, of: source, entry: entry)
-            } else {
+            } catch {
+                guard let self, !Task.isCancelled else { return }
                 // Dit où ça bloque, pour pouvoir corriger.
-                self.discProgress = "Blu-ray : aucun film trouvé dans \(entry.file.path)/STREAM."
+                self.discProgress = "Blu-ray : \(error.localizedDescription)"
                 self.status = .failed
             }
         }

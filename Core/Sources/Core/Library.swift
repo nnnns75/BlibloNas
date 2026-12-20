@@ -132,9 +132,18 @@ public enum Library {
         return names.filter { $0.hasPrefix(stem) && subtitleExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
     }
 
-    /// Blu-ray en dossier : le « fichier » désigne le dossier BDMV.
+    /// Blu-ray en dossier : le « fichier » désigne le dossier BDMV, ou « index.bdmv » quand le
+    /// disque a été copié sans ce dossier.
     public static func isDisc(_ path: String) -> Bool {
-        path.split(separator: "/").last?.uppercased() == "BDMV"
+        let last = path.split(separator: "/").last?.uppercased()
+        return last == "BDMV" || last == "INDEX.BDMV"
+    }
+
+    /// Dossier des clips d'un disque.
+    public static func streamFolder(_ disc: String) -> String {
+        var parts = disc.split(separator: "/").map(String.init)
+        if parts.last?.uppercased() == "INDEX.BDMV" { parts.removeLast() }
+        return (parts + ["STREAM"]).joined(separator: "/")
     }
 
     /// Le film principal d'un disque est le plus gros clip (ou le plus long, faute de taille).

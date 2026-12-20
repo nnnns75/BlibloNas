@@ -153,7 +153,8 @@ final class Downloads: ObservableObject {
 
         // Blu-ray en dossier : on copie le plus gros clip, c'est le film.
         if Library.isDisc(record.entry.file.path) {
-            parts.append("STREAM")
+            parts = source.sharePath(Library.streamFolder(record.entry.file.path)).split(separator: "/").map(String.init)
+            parts.removeFirst()
             let clips = try await nas.files(in: parts.joined(separator: "/"))
                 .filter { $0.name.lowercased().hasSuffix(".m2ts") }
             guard let main = clips.max(by: { $0.size < $1.size }) else { throw SyncError("Film introuvable sur le disque.") }

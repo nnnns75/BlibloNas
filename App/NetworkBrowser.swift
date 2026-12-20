@@ -56,68 +56,31 @@ enum NetworkBrowser {
         }
     }
 
-    /// Cherche le film dans BDMV/STREAM. En SMB, le plus gros fichier, connu en une requête ;
-    /// sinon le plus long, en ouvrant les clips un à un. Le résultat est gardé pour la fois suivante.
-    static func mainClip(_ source: Source, disc: String, password: String,
-                         progress: (String) -> Void) async -> String? {
+    /// Le film d'un Blu-ray : le plus gros clip de son dossier STREAM. VLC ne donne pas la durée
+    /// d'un fichier en réseau, seule la taille permet de choisir. Retenu pour la fois suivante.
+    static func mainClip(_ source: Source, disc: String, password: String) async throws -> String {
         let key = source.id.uuidString + "/" + disc
         var saved = UserDefaults.standard.dictionary(forKey: "discClipsBySize") as? [String: String] ?? [:]
         if let clip = saved[key] { return clip }
-        if source.proto == .smb, let name = await largestClip(source, disc: disc, password: password) {
-            let path = disc + "/STREAM/" + name
-            saved[key] = path
-            UserDefaults.standard.set(saved, forKey: "discClipsBySize")
-            return path
-        }
 
-        guard let top = try? await list(source, disc, password: password),
-              let stream = top.first(where: { $0.isDirectory && $0.name.uppercased() == "STREAM" }) else { return nil }
-        let folder = disc + "/" + stream.name
-        guard let entries = try? await list(source, folder, password: password) else { return nil }
-        let names = entries.filter { !$0.isDirectory && $0.name.lowercased().hasSuffix(".m2ts") }.map(\.name)
-        var clips: [(name: String, weight: Double)] = []
-        for (n, name) in names.enumerated() {
-            if Task.isCancelled { return nil }
-            progress("Recherche du film principal : \(n + 1)/\(names.count)")
-            guard names.count > 1 else {
-                clips.append((name, 1))
-                break
-            }
-            clips.append((name, await duration(source, folder + "/" + name, password: password)))
+        let folder = Library.streamFolder(disc)
+        guard source.proto == .smb, let full = source.url(),
+              var server = URLComponents(url: full, resolvingAgainstBaseURL: false) else {
+            throw SyncError("les disques en dossier demandent un NAS en SMB.")
         }
-        guard let best = Library.mainClip(clips) else { return nil }
+        server.path = ""
+        var parts = source.sharePath(folder).split(separator: "/").map(String.init)
+        guard let url = server.url, parts.count > 1 else { throw SyncError("chemin non reconnu : \(folder)") }
+        let share = parts.removeFirst()
+        let nas = NASFiles(server: url, share: share, user: source.user, password: password)
+        let clips = try await nas.files(in: parts.joined(separator: "/")).filter { $0.name.lowercased().hasSuffix(".m2ts") }
+        guard let best = Library.mainClip(clips.map { (name: $0.name, weight: Double($0.size)) }) else {
+            throw SyncError("aucun fichier .m2ts dans \(folder)")
+        }
         let path = folder + "/" + best
         saved[key] = path
         UserDefaults.standard.set(saved, forKey: "discClipsBySize")
         return path
-    }
-
-    private static func largestClip(_ source: Source, disc: String, password: String) async -> String? {
-        guard let full = source.url(), var server = URLComponents(url: full, resolvingAgainstBaseURL: false) else { return nil }
-        server.path = ""
-        var parts = source.sharePath(disc + "/STREAM").split(separator: "/").map(String.init)
-        guard let url = server.url, parts.count > 1 else { return nil }
-        let share = parts.removeFirst()
-        let nas = NASFiles(server: url, share: share, user: source.user, password: password)
-        guard let files = try? await nas.files(in: parts.joined(separator: "/")) else { return nil }
-        let clips = files.filter { $0.name.lowercased().hasSuffix(".m2ts") }
-        return Library.mainClip(clips.map { (name: $0.name, weight: Double($0.size)) })
-    }
-
-    private static func duration(_ source: Source, _ path: String, password: String) async -> Double {
-        guard let url = source.url(for: path) else { return 0 }
-        let made: VLCMedia? = VLCMedia(url: url)
-        guard let media = made else { return 0 }
-        vlcCredentials(user: source.user, password: password).forEach { media.addOption($0) }
-        _ = media.parse(options: VLCMediaParsingOptions(rawValue: 0x01), timeout: 8000)
-        for _ in 0..<90 {
-            let status = media.parsedStatus
-            if status == .done || status == .failed || status == .timeout { break }
-            try? await Task.sleep(nanoseconds: 100_000_000)
-        }
-        let length = Double(media.length.intValue) / 1000
-        media.parseStop()
-        return length
     }
 
     /// Tous les fichiers vidéo d'une source, sous-dossiers compris.
@@ -147,14 +110,16 @@ enum NetworkBrowser {
             failuresInARow = 0
             let names = entries.filter { !$0.isDirectory }.map(\.name)
             // Blu-ray en dossier : un seul film, on ne descend pas dans ses milliers de clips.
-            let disc = entries.first { $0.isDirectory && Library.isDisc($0.name) }
+            // « BDMV », ou « index.bdmv » quand le disque a été copié sans ce dossier.
+            let disc = entries.first { Library.isDisc($0.name) && ($0.isDirectory == ($0.name.uppercased() == "BDMV")) }
             if let disc {
                 let path = folder.isEmpty ? disc.name : folder + "/" + disc.name
                 var file = VideoFile(sourceID: source.id, path: path, subtitles: [], addedAt: Date())
                 if let date = known[file.id] { file.addedAt = date }
                 files.append(file)
             }
-            for entry in entries where disc == nil || !(entry.isDirectory && ["BDMV", "CERTIFICATE"].contains(entry.name.uppercased())) {
+            let inside = ["BDMV", "CERTIFICATE", "STREAM", "PLAYLIST", "CLIPINF", "BACKUP", "AUXDATA", "BDJO", "JAR", "META"]
+            for entry in entries where disc == nil || !(entry.isDirectory && inside.contains(entry.name.uppercased())) {
                 let path = folder.isEmpty ? entry.name : folder + "/" + entry.name
                 if entry.isDirectory {
                     if path.split(separator: "/").count < 8 { queue.append(path) }

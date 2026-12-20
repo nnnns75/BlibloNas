@@ -94,6 +94,8 @@ public struct Source: Codable, Identifiable, Hashable {
         var pieces = address.replacingOccurrences(of: "\\", with: "/").split(separator: "/").map(String.init)
         guard !pieces.isEmpty else { return nil }
         var host = pieces.removeFirst()
+        // « utilisateur@nas » : le nom se saisit dans son propre champ.
+        if let at = host.lastIndex(of: "@") { host = String(host[host.index(after: at)...]) }
         var port = self.port
         let halves = host.split(separator: ":")
         if halves.count == 2, let number = Int(halves[1]) {

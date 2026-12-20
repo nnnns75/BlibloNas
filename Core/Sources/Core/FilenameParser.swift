@@ -10,7 +10,7 @@ public struct ParsedName: Equatable {
 
 /// Devine titre, année, saison et épisode à partir d'un chemin relatif.
 public enum FilenameParser {
-    private static let noise = "2160p|1080p|720p|576p|480p|4k|uhd|bluray|blu-ray|bdrip|brrip|webrip|web-dl|webdl|web|hdtv|dvdrip|hdrip|remux|x264|x265|h264|h265|hevc|avc|10bit|hdr|dv|aac|ac3|eac3|dts|truehd|atmos|multi|multisub|french|truefrench|vostfr|vff|vfq|vf2|vf|proper|repack|extended|remastered"
+    private static let noise = "2160p|1080p|720p|576p|480p|4k|uhd|bluray|blu-ray|bd-?(?:25|50|66|100)|bdrip|brrip|webrip|web-dl|webdl|web|hdtv|dvdrip|hdrip|remux|x264|x265|h264|h265|hevc|avc|10bit|hdr|dv|aac|ac3|eac3|dts|truehd|atmos|multi|multisub|french|truefrench|vostfr|vff|vfq|vf2|vf|proper|repack|extended|remastered"
 
     public static func parse(_ path: String, category: Source.Category = .auto) -> ParsedName {
         let animeFolder = category == .anime
@@ -19,6 +19,8 @@ public enum FilenameParser {
         // Un Blu-ray en dossier porte le nom du dossier qui le contient, pas « BDMV ».
         if Library.isDisc(path) {
             name = parts.popLast() ?? name
+            // « …/BDMV/index.bdmv » : remonter encore d'un cran.
+            if name.uppercased() == "BDMV" { name = parts.popLast() ?? name }
             if name.range(of: #"^(disc|disque|cd|bd) ?\d+$"#, options: [.regularExpression, .caseInsensitive]) != nil {
                 name = parts.popLast() ?? name
             }
@@ -29,7 +31,7 @@ public enum FilenameParser {
         let year = firstGroups(#"[\(\[]((?:19|20)\d\d)[\)\]]"#, name).flatMap { Int($0[0]) }
         // Les blocs entre crochets ou parenthèses (groupe, qualité, somme de contrôle) sont retirés.
         var text = name.replacingOccurrences(of: #"\[[^\]]*\]|\([^\)]*\)"#, with: " ", options: .regularExpression)
-        text = text.replacingOccurrences(of: "[._]+", with: " ", options: .regularExpression)
+        text = text.replacingOccurrences(of: #"[._\s]+"#, with: " ", options: .regularExpression)
 
         var season: Int?
         var episode: Int?

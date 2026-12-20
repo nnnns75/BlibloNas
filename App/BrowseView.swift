@@ -49,7 +49,7 @@ struct BrowseView: View {
     @State private var loading = true
 
     var body: some View {
-        let visible = entries.filter { $0.isDirectory || Library.isVideo($0.name) }
+        let visible = entries.filter { $0.isDirectory || Library.isVideo($0.name) || Library.isDisc($0.name) }
         let index = lookup()
         VStack {
             Picker("Affichage", selection: $grid) {
