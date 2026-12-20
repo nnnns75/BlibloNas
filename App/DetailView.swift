@@ -69,6 +69,9 @@ struct DetailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                 }
+                #if os(iOS)
+                if !item.isEpisodic, let next { DownloadButton(item: item, entry: next, withTitle: true) }
+                #endif
                 Button {
                     if model.favorites.contains(item.id) { model.favorites.remove(item.id) }
                     else { model.favorites.insert(item.id) }
@@ -110,6 +113,15 @@ struct DetailView: View {
     }
 
     private func entryRow(_ item: MediaItem, _ entry: Entry, _ label: String) -> some View {
+        HStack {
+            playRow(item, entry, label)
+            #if os(iOS)
+            DownloadButton(item: item, entry: entry)
+            #endif
+        }
+    }
+
+    private func playRow(_ item: MediaItem, _ entry: Entry, _ label: String) -> some View {
         Button {
             model.play(item, entry)
         } label: {

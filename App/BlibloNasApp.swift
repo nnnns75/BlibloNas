@@ -3,6 +3,9 @@ import SwiftUI
 @main
 struct BlibloNasApp: App {
     @StateObject private var model = AppModel()
+    #if os(iOS)
+    @StateObject private var downloads = Downloads()
+    #endif
 
     init() {
         // Les affiches restent sur l'appareil entre deux lancements.
@@ -12,6 +15,13 @@ struct BlibloNasApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                #if os(iOS)
+                .environmentObject(downloads)
+                .onAppear { downloads.attach(model) }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                    downloads.resume()
+                }
+                #endif
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
@@ -30,6 +40,9 @@ struct RootView: View {
 
     var body: some View {
         screens
+        .onChange(of: model.playing == nil) { closed in
+            if closed { model.scheduleSync(after: 1) }
+        }
         .fullScreenCover(item: $model.playing) { request in
             PlayerView(request: request).environmentObject(model)
         }
@@ -43,8 +56,13 @@ struct RootView: View {
             }
             Button("Annuler", role: .cancel) {}
         }
-        .task { await model.start() }
+        .task {
+            model.scheduleSync(after: 0)
+            await model.start()
+        }
         .onChange(of: scenePhase) { phase in
+            // Reçoit les changements au retour, envoie les siens au départ.
+            if phase != .inactive { model.scheduleSync(after: 0.5) }
             if phase == .active && model.lastScanFailed && model.items.isEmpty { Task { await model.scan() } }
         }
     }

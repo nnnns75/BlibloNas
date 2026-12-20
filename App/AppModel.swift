@@ -1,5 +1,6 @@
 import Core
 import SwiftUI
+import SyncKit
 
 struct PlaybackPrefs: Codable, Equatable {
     var audio = Language.french
@@ -33,8 +34,33 @@ struct PlayRequest: Identifiable {
 final class AppModel: ObservableObject {
     @Published var sources: [Source] = [] { didSet { save(sources, "sources") } }
     @Published private(set) var items: [MediaItem] = []
-    @Published var watch = WatchStore() { didSet { save(watch, "watch") } }
-    @Published var favorites: Set<String> = [] { didSet { save(favorites, "favorites") } }
+    @Published var watch = WatchStore() {
+        didSet {
+            save(watch, "watch")
+            // Pendant la lecture, la synchronisation suit son propre rythme.
+            if watch != oldValue, playing == nil { scheduleSync() }
+        }
+    }
+    @Published var favorites: Set<String> = [] {
+        didSet {
+            save(favorites, "favorites")
+            guard !applyingSync else { return }
+            for id in favorites.symmetricDifference(oldValue) { favoriteDates[id] = Date() }
+            scheduleSync()
+        }
+    }
+    private var favoriteDates: [String: Date] = [:] { didSet { save(favoriteDates, "favoriteDates") } }
+    @Published var syncEnabled = true {
+        didSet {
+            save(syncEnabled, "syncEnabled")
+            scheduleSync()
+        }
+    }
+    @Published private(set) var syncStatus = ""
+    private var applyingSync = false
+    private var syncing = false
+    private var syncAgain = false
+    private var syncTask: Task<Void, Never>?
     @Published var prefs = PlaybackPrefs() { didSet { save(prefs, "prefs") } }
     @Published private(set) var scanning = false
     @Published var status = ""
@@ -72,7 +98,11 @@ final class AppModel: ObservableObject {
     init() {
         sources = load("sources") ?? []
         watch = load("watch") ?? WatchStore()
+        favoriteDates = load("favoriteDates") ?? [:]
+        applyingSync = true
         favorites = load("favorites") ?? []
+        applyingSync = false
+        syncEnabled = load("syncEnabled") ?? true
         prefs = load("prefs") ?? PlaybackPrefs()
         memory = load("memory") ?? [:]
         manual = load("manual") ?? [:]
@@ -215,6 +245,78 @@ final class AppModel: ObservableObject {
         sources.removeAll { $0.id == source.id }
         files.removeAll { $0.sourceID == source.id }
         rebuild()
+    }
+
+    // MARK: Synchronisation entre appareils
+
+    /// Regroupe les changements rapprochés en un seul envoi.
+    func scheduleSync(after seconds: Double = 2) {
+        syncTask?.cancel()
+        syncTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if !Task.isCancelled { await self?.syncNow() }
+        }
+    }
+
+    func syncNow() async {
+        guard !syncing else {
+            syncAgain = true
+            return
+        }
+        syncing = true
+        defer { syncing = false }
+        repeat {
+            syncAgain = false
+            await syncOnce()
+        } while syncAgain
+    }
+
+    private func syncOnce() async {
+        guard syncEnabled else { return }
+        let smb = sources.filter { $0.proto == .smb && $0.syncShare != nil }
+        guard !smb.isEmpty else {
+            syncStatus = sources.isEmpty ? "" : "La synchronisation demande un NAS en SMB et un dossier choisi."
+            return
+        }
+        var errors: [String] = []
+        for source in smb {
+            guard let share = source.syncShare, let full = source.url(),
+                  var server = URLComponents(url: full, resolvingAgainstBaseURL: false) else { continue }
+            server.path = ""
+            guard let url = server.url else { continue }
+            let marks = favorites.union(favoriteDates.keys).map { id in
+                (id, Mark(on: favorites.contains(id), updated: favoriteDates[id] ?? .distantPast))
+            }
+            let local = SyncData(watch: watch.exported(for: source), favorites: Dictionary(uniqueKeysWithValues: marks))
+            do {
+                let merged = try await NASSync(server: url, share: share, user: source.user,
+                                               password: password(source)).sync(local)
+                apply(merged, from: source)
+            } catch {
+                errors.append("\(source.name) : \(error.localizedDescription)")
+            }
+        }
+        syncStatus = errors.isEmpty
+            ? "Synchronisé à \(Date().formatted(date: .omitted, time: .shortened))"
+            : errors.joined(separator: "\n")
+    }
+
+    private func apply(_ data: SyncData, from source: Source) {
+        // Fusion avec l'état actuel : rien de ce qui a changé pendant l'échange n'est perdu.
+        var updated = watch
+        updated.absorb(data.watch, for: source)
+        if updated != watch { watch = updated }
+
+        var chosen = favorites
+        var dates = favoriteDates
+        for (id, mark) in data.favorites where mark.updated > (dates[id] ?? .distantPast) || dates[id] == nil {
+            if mark.on { chosen.insert(id) } else { chosen.remove(id) }
+            dates[id] = mark.updated
+        }
+        applyingSync = true
+        if chosen != favorites { favorites = chosen }
+        applyingSync = false
+        if dates != favoriteDates { favoriteDates = dates }
     }
 
     /// Films qui n'appartiennent pas à une saga affichée.

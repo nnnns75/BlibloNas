@@ -82,6 +82,13 @@ final class PlayerModel: ObservableObject {
         discProgress = ""
         if fromStart { model.watch.restart(entry.id) }
 
+        #if os(iOS)
+        // Copie présente sur l'appareil : pas besoin du NAS.
+        if let local = Downloads.local(entry.id) {
+            play(local.video, of: source, entry: entry)
+            return
+        }
+        #endif
         guard Library.isDisc(entry.file.path) else {
             open(entry.file.path, of: source, entry: entry)
             return
@@ -103,14 +110,19 @@ final class PlayerModel: ObservableObject {
     }
 
     private func open(_ path: String, of source: Source, entry: Entry) {
-        guard let model, let url = source.url(for: path) else {
+        guard let url = source.url(for: path) else {
             status = .failed
             return
         }
+        play(url, of: source, entry: entry)
+    }
+
+    private func play(_ url: URL, of source: Source, entry: Entry) {
+        guard let model else { return }
         let made: VLCMedia? = VLCMedia(url: url)
         guard let media = made else { status = .failed; return }
-        var options = vlcCredentials(user: source.user, password: model.password(source))
-        options.append(":network-caching=1500")
+        var options = url.isFileURL ? [] : vlcCredentials(user: source.user, password: model.password(source))
+        if !url.isFileURL { options.append(":network-caching=1500") }
         let resume = model.watch.resumePosition(entry.id)
         if resume > 0 { options.append(":start-time=\(Int(resume))") }
         options.forEach { media.addOption($0) }
@@ -205,8 +217,13 @@ final class PlayerModel: ObservableObject {
         let preferred = entry.file.subtitles.first {
             subtitleLanguage.matches(($0 as NSString).deletingPathExtension)
         } ?? entry.file.subtitles.first
+        var local: [URL] = []
+        #if os(iOS)
+        local = Downloads.local(entry.id)?.subtitles ?? []
+        #endif
         for name in entry.file.subtitles {
-            guard let url = source.url(for: folder.isEmpty ? name : folder + "/" + name) else { continue }
+            let copy = local.first { $0.lastPathComponent == name }
+            guard let url = copy ?? source.url(for: folder.isEmpty ? name : folder + "/" + name) else { continue }
             let force = memory?.subtitle == nil && mode == .always && name == preferred
             _ = player.addPlaybackSlave(url, type: .subtitle, enforce: force)
         }

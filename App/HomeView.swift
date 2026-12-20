@@ -40,6 +40,15 @@ struct HomeView: View {
             }
         }
         .navigationTitle("BlibloNas")
+        #if os(iOS)
+        .toolbar {
+            NavigationLink {
+                DownloadsView()
+            } label: {
+                Label("Hors ligne", systemImage: "arrow.down.circle")
+            }
+        }
+        #endif
         .blackScreen()
     }
 

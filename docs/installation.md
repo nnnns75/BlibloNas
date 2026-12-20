@@ -14,11 +14,20 @@
 
 Sans clé TMDB, les films et séries n'ont pas d'affiche ; les animés utilisent AniList.
 
+## Synchronisation entre appareils
+Ajoutez les mêmes dossiers sur chaque appareil, en SMB, avec un utilisateur qui a le droit d'écrire sur
+le partage. Position de lecture, « vu » et « Ma liste » passent par le fichier caché
+`.bliblonas-sync.json` à la racine du partage.
+
+## Hors ligne (iPhone, iPad)
+Fiche d'un film ou d'un épisode → bouton de téléchargement. Les copies sont dans Accueil → « Hors ligne ».
+L'application doit rester ouverte pendant la copie (NAS en SMB).
+
 ## Nommer les fichiers pour une bonne reconnaissance
 - `Films/Dune (2021).mkv`
 - `Series/Dark/Saison 1/Dark S01E02.mkv`
 - `Animes/[Groupe] Titre - 27 [1080p].mkv`
 
 ## Pas encore disponible
-Synchro entre appareils, Plex, Jellyfin, Emby, services cloud, Trakt, téléchargement hors ligne,
+Plex, Jellyfin, Emby, services cloud, Trakt, hors ligne sur Apple TV,
 AFP, garantie Dolby Vision / Atmos.

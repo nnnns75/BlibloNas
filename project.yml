@@ -4,6 +4,8 @@ options:
 packages:
   Core:
     path: Core
+  SyncKit:
+    path: SyncKit
   VLCKitSPM:
     url: https://github.com/tylerjonesio/vlckit-spm
     exactVersion: 3.6.0
@@ -13,6 +15,7 @@ targetTemplates:
     sources: [App]
     dependencies:
       - package: Core
+      - package: SyncKit
       - package: VLCKitSPM
         product: VLCKitSPM
     settings:

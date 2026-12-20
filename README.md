@@ -32,6 +32,9 @@ iPad et iPhone**.
 - **Bibliothèque automatique** : affiches, résumés, genres, distribution (TMDB, AniList pour les animés),
   sagas, saisons et épisodes.
 - **Reprise** de la lecture ou retour au début, marque « déjà vu », liste de favoris, recherche.
+- **Synchronisation** entre Apple TV, iPad et iPhone : position, « vu » et « Ma liste », par un fichier sur
+  le NAS (SMB), sans compte ni serveur.
+- **Hors ligne** (iPhone, iPad) : films et épisodes copiés depuis le NAS (SMB), reprise après coupure.
 - **Lecteur** VLC : choix de la langue et des sous-titres, recherche sur OpenSubtitles appliquée pendant
   la lecture, avance rapide, chapitres, vitesse, format d’image, épisode suivant.
 - **Blu-ray en dossier** (`BDMV`) : lecture du film principal, sans les menus du disque.
@@ -63,11 +66,12 @@ créez les secrets de dépôt `TMDB_KEY` et `OPENSUBTITLES_KEY` ; sinon, saisiss
 
 - Les images disque `.iso` (Blu-ray, DVD) ne sont pas lues.
 - AFP n’est pas pris en charge.
-- Pas de synchronisation entre appareils, ni Plex, Jellyfin, Emby, services cloud ou Trakt.
+- Pas de Plex, Jellyfin, Emby, services cloud ou Trakt.
 - Dolby Vision et Atmos ne sont pas garantis.
 
 ## Crédits
 
-Lecture : [VLCKit](https://code.videolan.org/videolan/VLCKit). Sous-titres : OpenSubtitles.
+Lecture : [VLCKit](https://code.videolan.org/videolan/VLCKit). Accès SMB :
+[AMSMB2](https://github.com/amosavian/AMSMB2) (LGPL 2.1). Sous-titres : OpenSubtitles.
 Informations sur les animés : AniList.
 Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB.

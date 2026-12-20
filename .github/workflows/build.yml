@@ -31,6 +31,11 @@ jobs:
               tail -40 "$name.log"
               exit 1
             fi
+            app="build/$name/Build/Products/Release-$sdk/BlibloNas.app"
+            # La bibliothèque SMB doit être dans l'application, sinon elle se ferme au lancement.
+            if otool -L "$app/BlibloNas" | grep -q AMSMB2 && [ ! -d "$app/Frameworks/AMSMB2.framework" ]; then
+              echo "::error::AMSMB2.framework absent de l'application $name"; exit 1
+            fi
             mkdir -p "ipa/$name/Payload"
             cp -R "build/$name/Build/Products/Release-$sdk/BlibloNas.app" "ipa/$name/Payload/"
             (cd "ipa/$name" && zip -qry "../../BlibloNas-$name.ipa" Payload)

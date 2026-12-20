@@ -14,6 +14,13 @@ struct SettingsView: View {
                 Button("Actualiser la bibliothèque") { Task { await model.scan() } }.disabled(model.scanning)
                 if !model.status.isEmpty { Text(model.status).font(.caption) }
             }
+            Section("Synchronisation entre appareils") {
+                Toggle("Activée", isOn: $model.syncEnabled)
+                Button("Synchroniser maintenant") { Task { await model.syncNow() } }.disabled(!model.syncEnabled)
+                if !model.syncStatus.isEmpty { Text(model.syncStatus).font(.caption) }
+                Text("Position de lecture, « vu » et « Ma liste » passent par un fichier caché sur le NAS (SMB, droit d’écriture nécessaire). Ajoutez les mêmes dossiers sur chaque appareil.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Langues — films et séries") {
                 languagePicker("Audio", $model.prefs.audio)
                 languagePicker("Sous-titres", $model.prefs.subtitles)

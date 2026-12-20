@@ -33,6 +33,7 @@ struct PlayerView: View {
     @State private var options = false
     @State private var searching = false
     @State private var idle = 0
+    @State private var elapsed = 0
     @State private var scrub: Double?
     @FocusState private var focused: String?
     private let second = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -90,6 +91,9 @@ struct PlayerView: View {
         }
         .onReceive(second) { _ in
             idle += 1
+            // La position part régulièrement vers le NAS, au cas où l'appli serait fermée net.
+            elapsed += 1
+            if elapsed % 60 == 0 { model.scheduleSync(after: 0) }
             if idle >= 6 && !playback.paused && !options && !searching && playback.status == .playing { controls = false }
         }
     }
