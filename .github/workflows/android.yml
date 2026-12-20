@@ -34,6 +34,9 @@ jobs:
           ./gradlew :core:test :app:assembleRelease > build.log 2>&1 || {
             grep -E "^e:|error:|FAILED" build.log | head -10 | sed 's/^/::error::/'; tail -40 build.log; exit 1; }
           cp app/build/outputs/apk/release/app-release.apk ../BlibloNas-AndroidTV.apk
+          # Empreinte (publique) de la clé : elle doit rester la même d'une version à l'autre.
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$signer" verify --print-certs ../BlibloNas-AndroidTV.apk | grep -i "SHA-256" | head -1 | sed 's/^/::notice::/'
       - uses: actions/upload-artifact@v4
         with:
           name: BlibloNas-AndroidTV
