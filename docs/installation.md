@@ -14,6 +14,11 @@
 
 Sans clé TMDB, les films et séries n'ont pas d'affiche ; les animés utilisent AniList.
 
+## Profils
+« Qui regarde ? » s'affiche au lancement : jusqu'à 4 profils (« Gérer les profils » pour renommer ou
+supprimer). La progression existante revient au premier profil. La bibliothèque et les copies hors ligne
+sont communes.
+
 ## Synchronisation entre appareils
 Ajoutez les mêmes dossiers sur chaque appareil, en SMB, avec un utilisateur qui a le droit d'écrire sur
 le partage. Position de lecture, « vu » et « Ma liste » passent par le fichier caché

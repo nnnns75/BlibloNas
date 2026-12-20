@@ -15,16 +15,21 @@ public struct Mark: Codable, Equatable {
 public struct SyncData: Codable, Equatable {
     public var watch: [String: WatchEntry]
     public var favorites: [String: Mark]
+    /// Liste des profils, dans le fichier du profil principal seulement.
+    public var profiles: [String: Profile]?
 
-    public init(watch: [String: WatchEntry] = [:], favorites: [String: Mark] = [:]) {
+    public init(watch: [String: WatchEntry] = [:], favorites: [String: Mark] = [:], profiles: [String: Profile]? = nil) {
         self.watch = watch
         self.favorites = favorites
+        self.profiles = profiles
     }
 
     /// Pour chaque élément, le changement le plus récent l'emporte.
     public func merged(with other: SyncData) -> SyncData {
-        SyncData(watch: watch.merging(other.watch) { $1.updated > $0.updated ? $1 : $0 },
-                 favorites: favorites.merging(other.favorites) { $1.updated > $0.updated ? $1 : $0 })
+        let people = (profiles ?? [:]).merging(other.profiles ?? [:]) { $1.updated > $0.updated ? $1 : $0 }
+        return SyncData(watch: watch.merging(other.watch) { $1.updated > $0.updated ? $1 : $0 },
+                 favorites: favorites.merging(other.favorites) { $1.updated > $0.updated ? $1 : $0 },
+                        profiles: people.isEmpty ? nil : people)
     }
 }
 

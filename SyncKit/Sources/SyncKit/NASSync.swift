@@ -12,18 +12,24 @@ public struct SyncError: LocalizedError {
 
 /// Lit, fusionne et réécrit le fichier de synchronisation à la racine d'un partage SMB.
 public struct NASSync {
-    static let file = ".bliblonas-sync.json"
+    /// Un fichier par profil ; celui du profil principal porte aussi la liste des profils.
+    public var file: String
+
+    public static func fileName(suffix: String = "") -> String {
+        ".bliblonas-sync\(suffix.isEmpty ? "" : "-" + suffix).json"
+    }
 
     public var server: URL
     public var share: String
     public var user: String
     public var password: String
 
-    public init(server: URL, share: String, user: String, password: String) {
+    public init(server: URL, share: String, user: String, password: String, file: String = NASSync.fileName()) {
         self.server = server
         self.share = share
         self.user = user
         self.password = password
+        self.file = file
     }
 
     /// Rend la fusion de `local` et de ce que contient le NAS, et l'y enregistre.
@@ -35,7 +41,7 @@ public struct NASSync {
                 let data = try await self.read(client)
                 guard let decoded = try? JSONDecoder().decode(SyncData.self, from: data) else {
                     // Mieux vaut s'arrêter que d'écraser la progression des autres appareils.
-                    throw SyncError("Fichier de synchronisation illisible sur le NAS (\(Self.file)).")
+                    throw SyncError("Fichier de synchronisation illisible sur le NAS (\(self.file)).")
                 }
                 remote = decoded
             }
@@ -66,26 +72,26 @@ public struct NASSync {
 
     private func exists(_ client: SMB2Manager) async throws -> Bool {
         try await client.contentsOfDirectory(atPath: "")
-            .contains { $0[.nameKey] as? String == Self.file }
+            .contains { $0[.nameKey] as? String == file }
     }
 
     private func read(_ client: SMB2Manager) async throws -> Data {
-        let data: Data = try await client.contents(atPath: Self.file, range: Range<UInt64>?.none, progress: nil)
+        let data: Data = try await client.contents(atPath: file, range: Range<UInt64>?.none, progress: nil)
         return data
     }
 
     /// Écrit à côté puis renomme : un appareil coupé en route ne laisse pas un fichier tronqué.
     private func write(_ data: Data, _ client: SMB2Manager) async throws {
-        let temporary = Self.file + "." + UUID().uuidString
+        let temporary = file + "." + UUID().uuidString
         try await client.write(data: data, toPath: temporary, progress: nil)
-        if try await exists(client) { try await client.removeFile(atPath: Self.file) }
-        try await client.moveItem(atPath: temporary, toPath: Self.file)
+        if try await exists(client) { try await client.removeFile(atPath: file) }
+        try await client.moveItem(atPath: temporary, toPath: file)
     }
 
     // Pour les tests.
     func erase() async throws {
         try await connected { client in
-            if try await self.exists(client) { try await client.removeFile(atPath: Self.file) }
+            if try await self.exists(client) { try await client.removeFile(atPath: file) }
         }
     }
 

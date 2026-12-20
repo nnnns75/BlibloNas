@@ -4,3 +4,4 @@
 App/Info-*.plist
 *.ipa
 .superpowers/
+Package.resolved

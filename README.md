@@ -7,6 +7,12 @@ iPad et iPhone**.
 
 > Les captures viennent du simulateur d’Apple. Les titres, les affiches et les personnes sont **inventés**.
 
+## Profils
+
+| Apple TV | iPhone |
+|---|---|
+| ![Qui regarde sur Apple TV](docs/screenshots/tv-profils.png) | <img src="docs/screenshots/iphone-profils.png" width="250" alt="Qui regarde sur iPhone"> |
+
 ## Apple TV
 
 ![Accueil sur Apple TV](docs/screenshots/tv-accueil.png)
@@ -32,6 +38,7 @@ iPad et iPhone**.
 - **Bibliothèque automatique** : affiches, résumés, genres, distribution (TMDB, AniList pour les animés),
   sagas, saisons et épisodes.
 - **Reprise** de la lecture ou retour au début, marque « déjà vu », liste de favoris, recherche.
+- **Profils** : jusqu’à 4, avec surnom et avatar ; chacun sa progression, sa liste et ses langues.
 - **Synchronisation** entre Apple TV, iPad et iPhone : position, « vu » et « Ma liste », par un fichier sur
   le NAS (SMB), sans compte ni serveur.
 - **Hors ligne** (iPhone, iPad) : films et épisodes copiés depuis le NAS (SMB), reprise après coupure.

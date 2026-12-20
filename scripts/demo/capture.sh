@@ -36,6 +36,6 @@ capture() { # plateforme sdk udid préfixe taille écran...
   xcrun simctl shutdown "$udid"
 }
 
-capture iOS iphonesimulator "$(device iOS 'iPhone 16')" iphone 1400 accueil bibliotheque fiche dossiers
+capture iOS iphonesimulator "$(device iOS 'iPhone 16')" iphone 1400 profils accueil bibliotheque fiche dossiers
 capture iOS iphonesimulator "$(device iOS 'iPad Pro')" ipad 1600 accueil
-capture tvOS appletvsimulator "$(device tvOS 'Apple TV')" tv 1600 accueil bibliotheque fiche
+capture tvOS appletvsimulator "$(device tvOS 'Apple TV')" tv 1600 profils accueil bibliotheque fiche

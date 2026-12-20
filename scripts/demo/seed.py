@@ -72,8 +72,12 @@ def progress(index, position, duration, watched=False):
 
 
 watch = {"entries": dict([progress(0, 2900, 7100), progress(6, 1100, 2900), progress(4, 0, 0, True)])}
+people = {}
+for n, (key, name, avatar) in enumerate([("principal", "Camille", 0), ("b", "Noé", 4), ("c", "Inès", 8)]):
+    people[key] = {"id": key, "name": name, "avatar": avatar, "created": n, "updated": n, "deleted": False}
 preferences = os.path.join(data, "Library", "Preferences")
 os.makedirs(preferences, exist_ok=True)
 with open(os.path.join(preferences, "app.bliblonas.essai.plist"), "wb") as out:
     plistlib.dump({"sources": json.dumps(sources).encode(), "watch": json.dumps(watch).encode(),
-                   "favorites": json.dumps(["movie:aurore", "anime:kitsune"]).encode()}, out)
+                   "favorites": json.dumps(["movie:aurore", "anime:kitsune"]).encode(),
+                   "profiles": json.dumps(people).encode()}, out)

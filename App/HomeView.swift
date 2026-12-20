@@ -42,6 +42,12 @@ struct HomeView: View {
         .navigationTitle("BlibloNas")
         #if os(iOS)
         .toolbar {
+            Button {
+                model.choosingProfile = true
+            } label: {
+                Avatar(index: model.profile.avatar).frame(width: 30, height: 30)
+            }
+            .accessibilityLabel("Changer de profil")
             NavigationLink {
                 DownloadsView()
             } label: {

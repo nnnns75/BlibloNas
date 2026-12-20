@@ -86,17 +86,22 @@ struct RootView: View {
         }
     }
 
+    @ViewBuilder private var main: some View {
+        if model.choosingProfile { ProfilePicker() } else { tabs }
+    }
+
     @ViewBuilder private var screens: some View {
         #if DEBUG
         // Captures d'écran du README (simulateur) : « -demoScreen fiche ». Absent des .ipa.
         switch UserDefaults.standard.string(forKey: "demoScreen") {
         case "fiche": NavigationStack { DetailView(itemID: "movie:aurore") }
-        case "dossiers": tabs.onAppear { tab = 2 }
-        case "bibliotheque": tabs.onAppear { tab = 1 }
-        default: tabs
+        case "dossiers": tabs.onAppear { tab = 2; model.choosingProfile = false }
+        case "bibliotheque": tabs.onAppear { tab = 1; model.choosingProfile = false }
+        case "accueil": tabs.onAppear { model.choosingProfile = false }
+        default: main
         }
         #else
-        tabs
+        main
         #endif
     }
 }

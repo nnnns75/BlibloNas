@@ -6,6 +6,18 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Profil") {
+                Button {
+                    model.choosingProfile = true
+                } label: {
+                    HStack(spacing: 16) {
+                        Avatar(index: model.profile.avatar).frame(width: 44, height: 44)
+                        Text(model.profile.name)
+                        Spacer()
+                        Text("Changer").foregroundStyle(.secondary)
+                    }
+                }
+            }
             Section("Dossiers du NAS") {
                 ForEach(model.sources) { source in
                     NavigationLink(source.name) { SourceEditor(source: source) }

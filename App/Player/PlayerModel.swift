@@ -30,7 +30,8 @@ final class PlayerModel: ObservableObject {
     private var ticks = 0
 
     init() {
-        let prefs = UserDefaults.standard.data(forKey: "prefs")
+        let profile = UserDefaults.standard.string(forKey: "profileID") ?? Profile.mainID
+        let prefs = UserDefaults.standard.data(forKey: Profile.key("prefs", for: profile))
             .flatMap { try? JSONDecoder().decode(PlaybackPrefs.self, from: $0) } ?? PlaybackPrefs()
         player = VLCMediaPlayer(options: [
             "--freetype-rel-fontsize=\(prefs.subtitleSize)",

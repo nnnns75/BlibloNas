@@ -36,20 +36,20 @@ final class AppModel: ObservableObject {
     @Published private(set) var items: [MediaItem] = []
     @Published var watch = WatchStore() {
         didSet {
-            save(watch, "watch")
+            save(watch, mine("watch"))
             // Pendant la lecture, la synchronisation suit son propre rythme.
-            if watch != oldValue, playing == nil { scheduleSync() }
+            if watch != oldValue, playing == nil, !loadingProfile { scheduleSync() }
         }
     }
     @Published var favorites: Set<String> = [] {
         didSet {
-            save(favorites, "favorites")
-            guard !applyingSync else { return }
+            save(favorites, mine("favorites"))
+            guard !applyingSync, !loadingProfile else { return }
             for id in favorites.symmetricDifference(oldValue) { favoriteDates[id] = Date() }
             scheduleSync()
         }
     }
-    private var favoriteDates: [String: Date] = [:] { didSet { save(favoriteDates, "favoriteDates") } }
+    private var favoriteDates: [String: Date] = [:] { didSet { save(favoriteDates, mine("favoriteDates")) } }
     @Published var syncEnabled = true {
         didSet {
             save(syncEnabled, "syncEnabled")
@@ -58,10 +58,17 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var syncStatus = ""
     private var applyingSync = false
+    private var loadingProfile = false
+    @Published private(set) var profiles: [String: Profile] = [:] { didSet { save(profiles, "profiles") } }
+    @Published private(set) var profileID = Profile.mainID {
+        didSet { UserDefaults.standard.set(profileID, forKey: "profileID") }
+    }
+    /// L'écran « Qui regarde ? » est affiché.
+    @Published var choosingProfile = true
     private var syncing = false
     private var syncAgain = false
     private var syncTask: Task<Void, Never>?
-    @Published var prefs = PlaybackPrefs() { didSet { save(prefs, "prefs") } }
+    @Published var prefs = PlaybackPrefs() { didSet { save(prefs, mine("prefs")) } }
     @Published private(set) var scanning = false
     @Published var status = ""
     @Published var playing: PlayRequest?
@@ -79,7 +86,7 @@ final class AppModel: ObservableObject {
     var effectiveTMDBKey: String { tmdbKey.isEmpty ? Self.builtIn("TMDBKey") : tmdbKey }
     var effectiveSubtitlesKey: String { subtitlesKey.isEmpty ? Self.builtIn("OpenSubtitlesKey") : subtitlesKey }
 
-    var memory: [String: TrackMemory] = [:] { didSet { save(memory, "memory") } }
+    var memory: [String: TrackMemory] = [:] { didSet { save(memory, mine("memory")) } }
     private var manual: [String: Metadata] = [:] { didSet { save(manual, "manual") } }
     private var files: [VideoFile] = []
     private var started = false
@@ -97,20 +104,71 @@ final class AppModel: ObservableObject {
 
     init() {
         sources = load("sources") ?? []
-        watch = load("watch") ?? WatchStore()
-        favoriteDates = load("favoriteDates") ?? [:]
-        applyingSync = true
-        favorites = load("favorites") ?? []
-        applyingSync = false
+        profiles = load("profiles") ?? [:]
+        let last = UserDefaults.standard.string(forKey: "profileID") ?? Profile.mainID
+        profileID = Profile.visible(profiles).contains { $0.id == last } ? last : Profile.mainID
+        loadProfile()
         syncEnabled = load("syncEnabled") ?? true
-        prefs = load("prefs") ?? PlaybackPrefs()
-        memory = load("memory") ?? [:]
         manual = load("manual") ?? [:]
         tmdbKey = Keychain.get("tmdb")
         subtitlesKey = Keychain.get("opensubtitles")
         if let data = try? Data(contentsOf: cacheURL), let cache = try? JSONDecoder().decode(Cache.self, from: data) {
             files = cache.files
             items = cache.items
+        }
+    }
+
+    // MARK: Profils
+
+    var visibleProfiles: [Profile] { Profile.visible(profiles) }
+    var profile: Profile { visibleProfiles.first { $0.id == profileID } ?? .main }
+
+    private func mine(_ name: String) -> String { Profile.key(name, for: profileID) }
+
+    private func loadProfile() {
+        loadingProfile = true
+        defer { loadingProfile = false }
+        watch = load(mine("watch")) ?? WatchStore()
+        favoriteDates = load(mine("favoriteDates")) ?? [:]
+        favorites = load(mine("favorites")) ?? []
+        prefs = load(mine("prefs")) ?? PlaybackPrefs()
+        memory = load(mine("memory")) ?? [:]
+    }
+
+    func choose(profile id: String) {
+        if id != profileID {
+            profileID = id
+            loadProfile()
+        }
+        choosingProfile = false
+        scheduleSync(after: 0)
+    }
+
+    func save(profile: Profile) {
+        var changed = profile
+        changed.name = changed.name.trimmingCharacters(in: .whitespaces)
+        changed.updated = Date()
+        profiles[changed.id] = changed
+        scheduleSync()
+    }
+
+    func delete(profile id: String) {
+        guard id != Profile.mainID, var gone = profiles[id] else { return }
+        gone.deleted = true
+        gone.updated = Date()
+        profiles[id] = gone
+        forget(id)
+        scheduleSync()
+    }
+
+    private func forget(_ id: String) {
+        for name in ["watch", "favorites", "favoriteDates", "prefs", "memory"] {
+            UserDefaults.standard.removeObject(forKey: Profile.key(name, for: id))
+        }
+        if profileID == id {
+            profileID = Profile.mainID
+            loadProfile()
+            choosingProfile = true
         }
     }
 
@@ -279,19 +337,28 @@ final class AppModel: ObservableObject {
             return
         }
         var errors: [String] = []
+        let active = profileID
         for source in smb {
             guard let share = source.syncShare, let full = source.url(),
                   var server = URLComponents(url: full, resolvingAgainstBaseURL: false) else { continue }
             server.path = ""
             guard let url = server.url else { continue }
-            let marks = favorites.union(favoriteDates.keys).map { id in
-                (id, Mark(on: favorites.contains(id), updated: favoriteDates[id] ?? .distantPast))
-            }
-            let local = SyncData(watch: watch.exported(for: source), favorites: Dictionary(uniqueKeysWithValues: marks))
+            var nas = NASSync(server: url, share: share, user: source.user, password: password(source))
             do {
-                let merged = try await NASSync(server: url, share: share, user: source.user,
-                                               password: password(source)).sync(local)
-                apply(merged, from: source)
+                // La liste des profils d'abord : un profil créé ailleurs apparaît ici.
+                var shared = active == Profile.mainID ? local(for: source) : SyncData()
+                shared.profiles = profiles
+                let answer = try await nas.sync(shared)
+                apply(profiles: answer.profiles ?? [:])
+                guard active == profileID else { return }
+                if active == Profile.mainID {
+                    apply(answer, from: source)
+                } else {
+                    nas.file = NASSync.fileName(suffix: active)
+                    let merged = try await nas.sync(local(for: source))
+                    guard active == profileID else { return }
+                    apply(merged, from: source)
+                }
             } catch {
                 errors.append("\(source.name) : \(error.localizedDescription)")
             }
@@ -299,6 +366,21 @@ final class AppModel: ObservableObject {
         syncStatus = errors.isEmpty
             ? "Synchronisé à \(Date().formatted(date: .omitted, time: .shortened))"
             : errors.joined(separator: "\n")
+    }
+
+    private func local(for source: Source) -> SyncData {
+        let marks = favorites.union(favoriteDates.keys).map { id in
+            (id, Mark(on: favorites.contains(id), updated: favoriteDates[id] ?? .distantPast))
+        }
+        return SyncData(watch: watch.exported(for: source), favorites: Dictionary(uniqueKeysWithValues: marks))
+    }
+
+    private func apply(profiles remote: [String: Profile]) {
+        let merged = profiles.merging(remote) { $1.updated > $0.updated ? $1 : $0 }
+        guard merged != profiles else { return }
+        let removed = merged.values.filter { $0.deleted && profiles[$0.id]?.deleted == false }.map(\.id)
+        profiles = merged
+        removed.forEach(forget)
     }
 
     private func apply(_ data: SyncData, from source: Source) {
