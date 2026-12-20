@@ -33,6 +33,15 @@ extension View {
         #endif
     }
 
+    /// Apple TV : toute la largeur de la rangée attire le focus, même avec une seule vignette à gauche.
+    @ViewBuilder func focusRow() -> some View {
+        #if os(tvOS)
+        frame(maxWidth: .infinity, alignment: .leading).focusSection()
+        #else
+        self
+        #endif
+    }
+
     /// Effet de carte à la télécommande, bouton nu au doigt.
     @ViewBuilder func cardStyle() -> some View {
         #if os(tvOS)

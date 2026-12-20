@@ -145,6 +145,7 @@ struct HomeView: View {
                     }
                     .padding(.vertical, 12)
                 }
+                .focusRow()
             }
         }
     }
@@ -160,6 +161,7 @@ struct HomeView: View {
                     }
                     .padding(.vertical, 12)
                 }
+                .focusRow()
             }
         }
     }
@@ -174,6 +176,7 @@ struct HomeView: View {
                     }
                     .padding(.vertical, 12)
                 }
+                .focusRow()
             }
         }
     }

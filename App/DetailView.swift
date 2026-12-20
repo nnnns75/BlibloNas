@@ -179,6 +179,7 @@ struct MatchView: View {
                         .cardStyle()
                     }
                 }
+                .focusRow()
                 if model.effectiveTMDBKey.isEmpty { Text("Ajoutez une clé TMDB dans les réglages.").foregroundStyle(.secondary) }
             }
             .padding(Theme.margin)

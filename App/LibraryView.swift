@@ -46,6 +46,7 @@ struct LibraryView: View {
                     LazyVGrid(columns: Theme.posterColumns, spacing: Theme.spacing) {
                         ForEach(sagas) { SagaCard(saga: $0) }
                     }
+                    .focusRow()
                 }
                 HStack {
                     Picker("Tri", selection: $sort) {
@@ -64,6 +65,7 @@ struct LibraryView: View {
                         ItemCard(item: $0)
                     }
                 }
+                .focusRow()
             }
             .padding(Theme.margin)
         }
@@ -82,6 +84,7 @@ struct SagaCard: View {
                 LazyVGrid(columns: Theme.posterColumns, spacing: Theme.spacing) {
                     ForEach(saga.movies) { ItemCard(item: $0) }
                 }
+                .focusRow()
                 .padding(Theme.margin)
             }
             .navigationTitle(saga.name)
@@ -111,6 +114,7 @@ struct SearchView: View {
             LazyVGrid(columns: Theme.posterColumns, spacing: Theme.spacing) {
                 ForEach(found) { ItemCard(item: $0) }
             }
+            .focusRow()
             .padding(Theme.margin)
         }
         .searchable(text: $query, prompt: "Titre ou acteur")

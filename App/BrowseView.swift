@@ -76,6 +76,7 @@ struct BrowseView: View {
                             cell(entry, index).cardStyle()
                         }
                     }
+                    .focusRow()
                     .padding(Theme.margin)
                 }
             } else {
