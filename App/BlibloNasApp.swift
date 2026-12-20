@@ -22,24 +22,14 @@ struct BlibloNasApp: App {
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    @State private var tab = 0
 
     private var askResume: Binding<Bool> {
         Binding(get: { model.resumeChoice != nil }, set: { if !$0 { model.resumeChoice = nil } })
     }
 
     var body: some View {
-        TabView {
-            NavigationStack { HomeView() }
-                .tabItem { Label("Accueil", systemImage: "house") }
-            NavigationStack { LibraryView() }
-                .tabItem { Label("Bibliothèque", systemImage: "square.grid.2x2") }
-            NavigationStack { SourcesView() }
-                .tabItem { Label("Dossiers", systemImage: "folder") }
-            NavigationStack { SearchView() }
-                .tabItem { Label("Recherche", systemImage: "magnifyingglass") }
-            NavigationStack { SettingsView() }
-                .tabItem { Label("Réglages", systemImage: "gearshape") }
-        }
+        screens
         .fullScreenCover(item: $model.playing) { request in
             PlayerView(request: request).environmentObject(model)
         }
@@ -57,5 +47,38 @@ struct RootView: View {
         .onChange(of: scenePhase) { phase in
             if phase == .active && model.lastScanFailed && model.items.isEmpty { Task { await model.scan() } }
         }
+    }
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            NavigationStack { HomeView() }
+                .tabItem { Label("Accueil", systemImage: "house") }
+                .tag(0)
+            NavigationStack { LibraryView() }
+                .tabItem { Label("Bibliothèque", systemImage: "square.grid.2x2") }
+                .tag(1)
+            NavigationStack { SourcesView() }
+                .tabItem { Label("Dossiers", systemImage: "folder") }
+                .tag(2)
+            NavigationStack { SearchView() }
+                .tabItem { Label("Recherche", systemImage: "magnifyingglass") }
+                .tag(3)
+            NavigationStack { SettingsView() }
+                .tabItem { Label("Réglages", systemImage: "gearshape") }
+                .tag(4)
+        }
+    }
+
+    @ViewBuilder private var screens: some View {
+        #if DEBUG
+        // Captures d'écran du README (simulateur) : « -demoScreen fiche ». Absent des .ipa.
+        switch UserDefaults.standard.string(forKey: "demoScreen") {
+        case "fiche": NavigationStack { DetailView(itemID: "movie:aurore") }
+        case "dossiers": NavigationStack { SourceEditor(source: model.sources.first) }
+        case "bibliotheque": tabs.onAppear { tab = 1 }
+        default: tabs
+        }
+        #else
+        tabs
+        #endif
     }
 }
