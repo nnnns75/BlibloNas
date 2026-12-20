@@ -20,6 +20,8 @@ final class PlayerModel: ObservableObject {
     /// Message affiché pendant la recherche du film principal d'un Blu-ray.
     @Published private(set) var discProgress = ""
     private var discTask: Task<Void, Never>?
+    /// Piste mémorisée pas encore apparue (fichier de sous-titres en cours de chargement).
+    private var pendingSubtitle: String?
 
     let player: VLCMediaPlayer
     private(set) var item: MediaItem?
@@ -72,6 +74,7 @@ final class PlayerModel: ObservableObject {
         time = 0
         duration = 0
         preferencesApplied = false
+        pendingSubtitle = nil
         audioTracks = []
         subtitleTracks = []
         audioDelay = 0
@@ -188,6 +191,10 @@ final class PlayerModel: ObservableObject {
         let subs = tracks(player.videoSubTitlesIndexes, player.videoSubTitlesNames)
         if audio != audioTracks { audioTracks = audio }
         if subs != subtitleTracks { subtitleTracks = subs }
+        if let wanted = pendingSubtitle, let track = subs.first(where: { $0.name == wanted }) {
+            player.currentVideoSubTitleIndex = Int32(track.index)
+            pendingSubtitle = nil
+        }
     }
 
     private var memoryKey: String? { item?.id ?? entry?.id }
@@ -235,10 +242,9 @@ final class PlayerModel: ObservableObject {
                 player.currentVideoSubTitleIndex = -1
                 return
             }
-            if let track = subtitleTracks.first(where: { $0.name == name }) {
-                player.currentVideoSubTitleIndex = Int32(track.index)
-                return
-            }
+            // La piste d'un fichier externe arrive un peu plus tard.
+            pendingSubtitle = name
+            return
         }
         if let index = TrackChooser.subtitle(subtitleTracks, language: subtitleLanguage, mode: mode) {
             player.currentVideoSubTitleIndex = Int32(index)
@@ -280,6 +286,7 @@ final class PlayerModel: ObservableObject {
     }
 
     func selectSubtitle(_ track: Track) {
+        pendingSubtitle = nil
         player.currentVideoSubTitleIndex = Int32(track.index)
         keep { $0.subtitle = track.index < 0 ? "" : track.name }
         objectWillChange.send()

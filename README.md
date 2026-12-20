@@ -47,7 +47,20 @@ iPad et iPhone**.
   la lecture, avance rapide, chapitres, vitesse, format d’image, épisode suivant.
 - **Blu-ray en dossier** (`BDMV`) : lecture du film principal, sans les menus du disque.
 
-## Installation
+## Android TV
+
+Les mêmes fonctions sur Android TV 8 et plus (NAS en SMB, sans le hors-ligne), avec la même
+synchronisation que les appareils Apple.
+
+1. Onglet [Actions](../../actions/workflows/android.yml), dernière compilation réussie : télécharger
+   `BlibloNas-AndroidTV`, décompresser.
+2. Installer le `.apk` sur le téléviseur (application « Downloader », « Send Files to TV », clé USB ou
+   `adb install`), en autorisant les sources inconnues.
+
+Pour que les mises à jour s’installent par-dessus, le dépôt doit avoir le secret `ANDROID_KEYSTORE`
+(un magasin de clés Java en base64, alias et mot de passe `bliblonas`).
+
+## Installation sur Apple
 
 1. Onglet [Actions](../../actions/workflows/build.yml), dernière compilation réussie : télécharger
    `BlibloNas-tvOS` (Apple TV) ou `BlibloNas-iOS` (iPad, iPhone), puis décompresser pour obtenir le `.ipa`.
